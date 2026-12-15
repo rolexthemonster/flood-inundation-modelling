@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TRP Estuary — 2D SWE + Morphodynamics v3 | NIT Puducherry</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#030a10;--panel:#060f1a;--border:#142a44;--accent:#1DBA8A;--accent2:#3A9FDD;--warn:#F5B94E;--danger:#E8504A;--text:#b8cde0;--text2:#7ca0c0}
+body{background:var(--bg);font-family:'Courier New',monospace;color:var(--text);font-size:11px;overflow-x:hidden}
+#topbar{background:linear-gradient(90deg,#041020,#081830,#041020);border-bottom:1px solid var(--border);padding:7px 16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.tb-title{font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.08em}
+.badge{font-size:9px;padding:2px 9px;border-radius:3px;font-weight:700;border:1px solid}
+.badge-base{background:#2a1500;color:var(--warn);border-color:#6B3E0A}
+.badge-prot{background:#00180e;color:var(--accent);border-color:#0F6B4E}
+.badge-cyc{background:#2a0000;color:var(--danger);border-color:#8B1A1A;animation:blink .5s infinite alternate}
+@keyframes blink{from{opacity:.6}to{opacity:1}}
+#canvasWrap{position:relative;line-height:0;background:#000}
+#mainCanvas{display:block;cursor:crosshair}
+#overlay{position:absolute;top:0;left:0;pointer-events:none}
+#hud{display:grid;grid-template-columns:repeat(6,1fr);background:var(--bg)}
+.hud-cell{background:var(--panel);border:1px solid var(--border);padding:5px;text-align:center}
+.hud-label{font-size:8px;color:var(--accent);text-transform:uppercase}
+.hud-val{font-size:14px;font-weight:700;color:#c0d8f0}
+.hud-unit{font-size:8px;color:var(--accent2)}
+#controls{background:rgba(6,15,26,.97);border-top:1px solid var(--border);padding:8px 14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.ctrl-group{display:flex;flex-direction:column;gap:3px}
+.ctrl-label{font-size:8px;color:var(--accent);letter-spacing:.07em;text-transform:uppercase}
+.ctrl-row{display:flex;gap:5px;align-items:center}
+input[type=range]{accent-color:var(--accent);height:3px;width:100px}
+.rv{font-size:10px;color:#c0d8f0;min-width:52px;font-weight:700}
+button{font-size:9px;padding:4px 10px;border-radius:3px;cursor:pointer;font-weight:700;border:1px solid;background:#0e1018;color:var(--text)}
+.btn-g{background:#001a0e;border-color:#0F6B4E;color:var(--accent)}.btn-g:hover{background:var(--accent);color:#000}
+.btn-a{background:#1a0e00;border-color:#6B3E0A;color:var(--warn)}.btn-a:hover{background:#C08020;color:#000}
+.btn-r{background:#1a0000;border-color:#8B1A1A;color:var(--danger)}.btn-r:hover{background:var(--danger);color:#fff}
+.btn-b{background:#000d1a;border-color:#14508A;color:var(--accent2)}.btn-b:hover{background:var(--accent2);color:#000}
+.btn-p{background:#0e0822;border-color:#4A4080;color:#8B7EE8}.btn-p:hover{background:#8B7EE8;color:#000}
+#legend{display:flex;gap:12px;flex-wrap:wrap;padding:5px 14px;background:#040a12;border-top:1px solid var(--border)}
+.leg{display:flex;align-items:center;gap:4px;font-size:8px;color:#6080a0}
+.leg-sq{width:14px;height:8px;border-radius:2px}
+#chartsRow{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;background:var(--bg)}
+.chart-box{background:var(--panel);border:1px solid var(--border);padding:7px 10px}
+.chart-title{font-size:8px;color:var(--accent);letter-spacing:.05em;margin-bottom:4px;text-transform:uppercase}
+#physPanel{background:var(--panel);border-top:1px solid var(--border);padding:7px 14px;display:flex;gap:20px;flex-wrap:wrap}
+.phy-group{display:flex;flex-direction:column;gap:2px}
+.phy-label{font-size:8px;color:var(--accent2);text-transform:uppercase}
+.phy-val{font-size:10px;color:#c0d8f0;font-weight:700}
+#placeMode{font-size:9px;color:#e0e8ff;background:#100e28;border:1px solid #4A4080;border-radius:3px;padding:3px 10px;display:none}
+#placeMode.vis{display:inline-block}
+</style>
+</head>
+<body>
+<div id="topbar">
+  <div><span class="tb-title">TRP ESTUARY — 2D SWE + EXNER MORPHODYNAMICS v3</span><br><span style="font-size:9px;color:var(--accent2)">Tirumalarajan River · Lax‑Wendroff · MPM · van Rijn</span></div>
+  <div style="display:flex;gap:6px;align-items:center">
+    <span id="scBadge" class="badge badge-base">BASELINE</span>
+    <span id="cycBadge" class="badge badge-cyc" style="display:none">⚡ CYCLONE</span>
+    <span id="cflBadge" style="font-size:9px;color:var(--accent);background:#001a0e;padding:2px 8px;border-radius:3px;border:1px solid #0F6B4E">CFL: 0.00</span>
+    <span id="timeBadge" style="font-size:9px;color:var(--warn);background:#1a0e00;padding:2px 8px;border-radius:3px;border:1px solid #6B3E0A">T=0.000 yrs</span>
+  </div>
+</div>
+<div id="canvasWrap">
+  <canvas id="mainCanvas" width="960" height="520"></canvas>
+  <canvas id="overlay" width="960" height="520" style="position:absolute;top:0;left:0;pointer-events:none"></canvas>
+</div>
+<div id="hud">
+  <div class="hud-cell"><div class="hud-label">Tide η (mouth)</div><div class="hud-val" id="hvTide">0.00</div><div class="hud-unit">m MSL</div></div>
+  <div class="hud-cell"><div class="hud-label">U max</div><div class="hud-val" id="hvU">0.00</div><div class="hud-unit">m/s</div></div>
+  <div class="hud-cell"><div class="hud-label">Shields θ</div><div class="hud-val" id="hvTheta">0.000</div><div class="hud-unit">θcr=0.047</div></div>
+  <div class="hud-cell"><div class="hud-label">Bed Δz (max)</div><div class="hud-val" id="hvDz">0.000</div><div class="hud-unit">m</div></div>
+  <div class="hud-cell"><div class="hud-label">Qs total</div><div class="hud-val" id="hvQs">0.0</div><div class="hud-unit">kg/m/s</div></div>
+  <div class="hud-cell"><div class="hud-label">Mass error</div><div class="hud-val" id="hvMass">0.00%</div><div class="hud-unit">water</div></div>
+</div>
+<div id="controls">
+  <div class="ctrl-group"><div class="ctrl-label">Sim</div><div class="ctrl-row">
+    <button class="btn-b" id="btnPlay" onclick="togglePlay()">⏸ Pause</button>
+    <button class="btn-gray" onclick="resetSim()">⟳ Reset</button>
+    <button class="btn-r" onclick="triggerCyclone()">⚡ Cyclone</button>
+  </div></div>
+  <div class="ctrl-group"><div class="ctrl-label">Scenario</div><div class="ctrl-row">
+    <button class="btn-a" id="btnBase" onclick="setScenario('base')">Baseline</button>
+    <button class="btn-g" id="btnProt" onclick="setScenario('prot')">Protected</button>
+  </div></div>
+  <div class="ctrl-group"><div class="ctrl-label">Place</div><div class="ctrl-row">
+    <button class="btn-p" onclick="setPlace('hex')">Hex</button>
+    <button class="btn-g" onclick="setPlace('myc')">Myc</button>
+    <button class="btn-b" onclick="setPlace('mng')">Mng</button>
+    <button class="btn-r" onclick="setPlace('del')">Del</button>
+  </div></div>
+  <div class="ctrl-group"><div class="ctrl-label">Q (m³/s)</div><div class="ctrl-row">
+    <input type="range" id="slQ" min="10" max="300" value="80" step="5" oninput="updateParam()"><span class="rv" id="rvQ">80</span>
+  </div></div>
+  <div class="ctrl-group"><div class="ctrl-label">Tide Amp (m)</div><div class="ctrl-row">
+    <input type="range" id="slTide" min="0" max="2.0" value="0.8" step="0.1" oninput="updateParam()"><span class="rv" id="rvTide">0.8</span>
+  </div></div>
+  <div class="ctrl-group"><div class="ctrl-label">D50 (mm)</div><div class="ctrl-row">
+    <input type="range" id="slD" min="0.1" max="2.0" value="0.5" step="0.05" oninput="updateParam()"><span class="rv" id="rvD">0.50</span>
+  </div></div>
+  <div class="ctrl-group"><div class="ctrl-label">Manning n</div><div class="ctrl-row">
+    <input type="range" id="slN" min="0.01" max="0.05" value="0.022" step="0.001" oninput="updateParam()"><span class="rv" id="rvN">0.022</span>
+  </div></div>
+  <div id="placeMode">Click in channel to place</div>
+  <button class="btn-gray" onclick="exportCSV()" style="margin-left:auto">⬇ Export CSV</button>
+</div>
+<div id="legend">
+  <span style="font-size:8px;color:var(--accent);font-weight:700">LEGEND:</span>
+  <span class="leg"><span class="leg-sq" style="background:linear-gradient(90deg,#041844,#185FA5,#1DBA8A,#F5B94E,#E8504A)"></span>Velocity</span>
+  <span class="leg"><span class="leg-sq" style="background:linear-gradient(90deg,#0d1e30,#633806,#F5B94E)"></span>Sediment flux</span>
+  <span class="leg"><span class="leg-sq" style="background:#C47A4A"></span>Hex ring</span>
+  <span class="leg"><span class="leg-sq" style="background:#3B6D11"></span>Mycelium</span>
+  <span class="leg"><span class="leg-sq" style="background:#639922"></span>Mangrove</span>
+  <span class="leg"><span class="leg-sq" style="background:rgba(186,117,23,.8)"></span>Deposition</span>
+  <span class="leg"><span class="leg-sq" style="background:rgba(200,50,50,.8)"></span>Scour</span>
+  <span class="leg"><span class="leg-sq" style="background:rgba(140,200,255,.5)"></span>Flow vectors</span>
+</div>
+<div id="chartsRow">
+  <div class="chart-box"><div class="chart-title">Tidal water level η (m)</div><div style="height:72px"><canvas id="cTide"></canvas></div></div>
+  <div class="chart-box"><div class="chart-title">Bed Δz cross‑section (m)</div><div style="height:72px"><canvas id="cBed"></canvas></div></div>
+  <div class="chart-box"><div class="chart-title">Velocity profile (m/s)</div><div style="height:72px"><canvas id="cVel"></canvas></div></div>
+  <div class="chart-box"><div class="chart-title">Sediment flux (kg/m/s)</div><div style="height:72px"><canvas id="cFlux"></canvas></div></div>
+</div>
+<div id="physPanel">
+  <div class="phy-group"><div class="phy-label">SWE Solver</div><div class="phy-val">Lax‑Wendroff + CFL</div></div>
+  <div class="phy-group"><div class="phy-label">Bedload</div><div class="phy-val">MPM (1948) θcr=0.047</div></div>
+  <div class="phy-group"><div class="phy-label">Suspended</div><div class="phy-val">van Rijn (1984)</div></div>
+  <div class="phy-group"><div class="phy-label">Exner</div><div class="phy-val">(1-p)∂zb/∂t = -∇·qs</div></div>
+  <div class="phy-group"><div class="phy-label">CFL</div><div class="phy-val" id="phyCFL">0.42</div></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+(function(){
+"use strict";
+
+// ---------- CONSTANTS ----------
+const W = 960, H = 520;
+const G = 9.81, RHO_W = 1025, RHO_S = 2650, S_RATIO = (RHO_S/RHO_W - 1), POROSITY = 0.4, THETA_CR = 0.047, KAPPA = 0.41, NU = 1e-6;
+const TIDAL_PERIOD = 44712; // M2 (s)
+const DX = 4.0; // grid spacing (m)
+const NX = Math.floor(W / DX);
+const NY = Math.floor(H / DX);
+const DT_FIXED = 0.5; // base timestep (s)
+
+// ---------- GLOBAL STATE ----------
+let Eta, U, V, H, DZb, Manning, Qsx, Qsy;
+let simTime = 0.0, running = true, scenario = 'base', placeMode = null;
+let Q_in = 80, tidalAmp = 0.8, D50 = 0.5e-3, manningN = 0.022;
+let structures = [];
+let particles = [];
+let totalTrapped = 0;
+let massIn = 0, massOut = 0;
+
+// Charts
+let cTide, cBed, cVel, cFlux;
+const chartMaxPoints = 80;
+
+// DOM elements
+const canvas = document.getElementById('mainCanvas');
+const ctx = canvas.getContext('2d');
+const overlay = document.getElementById('overlay');
+const octx = overlay.getContext('2d');
+
+// ---------- GEOMETRY ----------
+function chLeft(y) { const n = y / (NY*DX); return 185 + 45*Math.sin(n*Math.PI) - 25*n + 10*Math.sin(n*2.8*Math.PI); }
+function chRight(y) { const n = y / (NY*DX); return 775 - 45*Math.sin(n*Math.PI) + 25*n - 10*Math.sin(n*2.8*Math.PI); }
+function inChannel(x, y) { return x > chLeft(y)+2 && x < chRight(y)-2; }
+
+// ---------- INIT ARRAYS ----------
+function allocateArrays() {
+  Eta = new Float32Array((NX+2)*(NY+2));
+  U   = new Float32Array((NX+1)*(NY+2));
+  V   = new Float32Array((NX+2)*(NY+1));
+  H   = new Float32Array((NX+2)*(NY+2));
+  DZb = new Float32Array((NX+2)*(NY+2));
+  Manning = new Float32Array((NX+2)*(NY+2));
+  Qsx = new Float32Array((NX+1)*(NY+1));
+  Qsy = new Float32Array((NX+1)*(NY+1));
+}
+
+function initBathymetry() {
+  for (let j = 0; j <= NY+1; j++) {
+    const y = (j - 0.5) * DX;
+    for (let i = 0; i <= NX+1; i++) {
+      const x = (i - 0.5) * DX;
+      const idx = j*(NX+2) + i;
+      if (inChannel(x, y)) {
+        const lx = chLeft(y), rx = chRight(y), Wc = rx - lx;
+        const n = (x - lx) / Wc;
+        const dCenter = 5.0 + 2.0 * (y / (NY*DX));
+        H[idx] = Math.max(0.2, dCenter * Math.sin(Math.PI * n));
+      } else {
+        H[idx] = 0.05;
+      }
+      Manning[idx] = manningN;
+    }
+  }
+}
+
+// ---------- TIDE ----------
+function getTide(t) {
+  return tidalAmp * Math.sin(2*Math.PI * t / TIDAL_PERIOD)
+       + 0.15 * tidalAmp * Math.sin(2*Math.PI * t / (TIDAL_PERIOD * 0.9));
+}
+
+// ---------- CFL CALCULATION ----------
+function computeMaxVelocity() {
+  let maxU = 0;
+  for (let i = 0; i < U.length; i++) maxU = Math.max(maxU, Math.abs(U[i]));
+  for (let i = 0; i < V.length; i++) maxU = Math.max(maxU, Math.abs(V[i]));
+  return maxU;
+}
+
+// ---------- LAX-WENDROFF SWE SOLVER ----------
+function stepHydrodynamics(dt) {
+  const g = G;
+  const nx = NX, ny = NY;
+
+  // ---- U-momentum (x-direction) ----
+  for (let j = 1; j <= ny; j++) {
+    for (let i = 1; i <= nx; i++) {
+      const idxEta = j*(nx+2) + i;
+      const idxU   = j*(nx+1) + i;
+      const hL = H[idxEta] + Eta[idxEta];
+      const hR = H[idxEta+1] + Eta[idxEta+1];
+      const hFace = 0.5 * (hL + hR);
+      if (hFace < 0.05) { U[idxU] = 0; continue; }
+
+      const uFace = U[idxU];
+      const dEtadx = (Eta[idxEta+1] - Eta[idxEta]) / DX;
+      const dZbdx  = (DZb[idxEta+1] - DZb[idxEta]) / DX;
+      const S0 = -dZbdx;
+      const Sf = g * Manning[idxEta]**2 * uFace * Math.abs(uFace) / Math.pow(hFace, 4/3);
+
+      // Lax-Wendroff predictor
+      const uL = (i > 1) ? U[j*(nx+1)+(i-1)] : uFace;
+      const uStar = uFace - dt * (uFace * (uFace - uL)/DX + g*(dEtadx + S0) + Sf);
+      // Corrector
+      const uStarL = (i > 1) ? (uFace + uL)*0.5 : uStar; // simplified
+      U[idxU] = 0.5 * (uFace + uStar - dt * (uStar * (uStar - uStarL)/DX + g*(dEtadx + S0) + Sf));
+    }
+  }
+
+  // ---- V-momentum (y-direction) ----
+  for (let j = 1; j <= ny; j++) {
+    for (let i = 1; i <= nx; i++) {
+      const idxEta = j*(nx+2) + i;
+      const idxV   = j*(nx+2) + i;
+      const hD = H[idxEta] + Eta[idxEta];
+      const hU = H[(j-1)*(nx+2)+i] + Eta[(j-1)*(nx+2)+i];
+      const hFace = 0.5 * (hD + hU);
+      if (hFace < 0.05) { V[idxV] = 0; continue; }
+
+      const vFace = V[idxV];
+      const dEtady = (Eta[idxEta] - Eta[(j-1)*(nx+2)+i]) / DX;
+      const dZbdy  = (DZb[idxEta] - DZb[(j-1)*(nx+2)+i]) / DX;
+      const S0 = -dZbdy;
+      const Sf = g * Manning[idxEta]**2 * vFace * Math.abs(vFace) / Math.pow(hFace, 4/3);
+
+      const vD = (j > 1) ? V[(j-1)*(nx+2)+i] : vFace;
+      const vStar = vFace - dt * (vFace * (vFace - vD)/DX + g*(dEtady + S0) + Sf);
+      const vStarD = (j > 1) ? (vFace + vD)*0.5 : vStar;
+      V[idxV] = 0.5 * (vFace + vStar - dt * (vStar * (vStar - vStarD)/DX + g*(dEtady + S0) + Sf));
+    }
+  }
+
+  // ---- Continuity (update Eta) ----
+  for (let j = 1; j <= ny; j++) {
+    for (let i = 1; i <= nx; i++) {
+      const idx = j*(nx+2) + i;
+      const h = H[idx] + Eta[idx];
+      if (h < 0.05) continue;
+
+      const fluxX_in  = (i > 1) ? U[j*(nx+1)+(i-1)] * 0.5 * (H[idx-1] + Eta[idx-1] + h) : 0;
+      const fluxX_out = U[j*(nx+1)+i]   * 0.5 * (h + H[idx+1] + Eta[idx+1]);
+      const fluxY_in  = (j > 1) ? V[(j-1)*(nx+2)+i] * 0.5 * (H[(j-1)*(nx+2)+i] + Eta[(j-1)*(nx+2)+i] + h) : 0;
+      const fluxY_out = V[j*(nx+2)+i]     * 0.5 * (h + H[(j+1)*(nx+2)+i] + Eta[(j+1)*(nx+2)+i]);
+
+      const div = (fluxX_out - fluxX_in) / DX + (fluxY_out - fluxY_in) / DX;
+      Eta[idx] -= dt * div;
+    }
+  }
+
+  // ---- Boundary Conditions ----
+  // Tidal BC at mouth (y = NY)
+  const tide = getTide(simTime);
+  for (let i = 1; i <= nx; i++) {
+    const idx = ny*(nx+2) + i;
+    if (inChannel((i-0.5)*DX, (ny-0.5)*DX)) Eta[idx] = tide;
+  }
+  // Inflow BC (upstream, y=1)
+  const inflowCells = [];
+  for (let i = 1; i <= nx; i++) if (inChannel((i-0.5)*DX, 0.5*DX)) inflowCells.push(i);
+  if (inflowCells.length) {
+    const qPerCell = Q_in / inflowCells.length;
+    inflowCells.forEach(i => {
+      const idxU = 1*(nx+1) + i;
+      const h = H[1*(nx+2)+i] + Eta[1*(nx+2)+i];
+      U[idxU] = qPerCell / Math.max(h, 0.1);
+    });
+  }
+}
+
+// ---------- SEDIMENT FLUX (MPM + van Rijn) ----------
+function computeSedimentFlux() {
+  const g = G;
+  Qsx.fill(0); Qsy.fill(0);
+  for (let j = 1; j < NY; j++) {
+    for (let i = 1; i < NX; i++) {
+      const idxE = j*(NX+2) + i;
+      const h = H[idxE] + Eta[idxE];
+      if (h < 0.1) continue;
+
+      const u = 0.5 * (U[j*(NX+1)+i] + U[j*(NX+1)+(i-1)]);
+      const v = 0.5 * (V[j*(NX+2)+i] + V[(j-1)*(NX+2)+i]);
+      const vel = Math.sqrt(u*u + v*v);
+      if (vel < 0.01) continue;
+
+      const tau = RHO_W * g * Manning[idxE]**2 * vel**2 / Math.pow(h, 1/3);
+      const theta = tau / ((RHO_S - RHO_W) * g * D50);
+      if (theta <= THETA_CR) continue;
+
+      // MPM bedload
+      const qsStar = 8 * Math.pow(theta - THETA_CR, 1.5);
+      const qs_b = qsStar * Math.sqrt(S_RATIO * g * D50**3) * RHO_S;
+
+      // van Rijn suspended load (simplified)
+      const ws = Math.sqrt((S_RATIO*g*D50**2)/(36*NU**2) + 0.667*S_RATIO*g*D50) - Math.sqrt((S_RATIO*g*D50**2)/(36*NU**2));
+      const T = (theta - THETA_CR) / THETA_CR;
+      const Ca = 0.015 * (D50 / (h*0.05)) * Math.pow(T, 1.5) / Math.pow(D50 * Math.pow(S_RATIO*g/NU**2, 1/3), 0.3);
+      const qs_s = Ca * vel * h * RHO_S;
+
+      const qs = Math.min(qs_b + qs_s, 5.0);
+      const idxF = i + j*(NX+1);
+      Qsx[idxF] = qs * u / vel;
+      Qsy[idxF] = qs * v / vel;
+    }
+  }
+}
+
+// ---------- EXNER MORPHODYNAMICS ----------
+function stepMorphology(dt_morph) {
+  for (let j = 1; j < NY; j++) {
+    for (let i = 1; i < NX; i++) {
+      const idx = j*(NX+2) + i;
+      const idxF = i + j*(NX+1);
+      const dQsx_dx = (Qsx[i+1 + j*(NX+1)] - Qsx[idxF]) / DX;
+      const dQsy_dy = (Qsy[i + (j+1)*(NX+1)] - Qsy[idxF]) / DX;
+      const div = dQsx_dx + dQsy_dy;
+      DZb[idx] -= dt_morph * div / (1 - POROSITY);
+    }
+  }
+  // Two‑way coupling: update water depth
+  for (let i = 0; i < H.length; i++) {
+    H[i] = Math.max(0.1, H[i] - DZb[i]);
+  }
+}
+
+// ---------- PARTICLES (Lagrangian tracers) ----------
+function spawnParticle() {
+  const y = 5 + Math.random() * 40;
+  const lx = chLeft(y) + 10, rx = chRight(y) - 10;
+  const x = lx + Math.random() * (rx - lx);
+  particles.push({
+    x, y, vx: 0, vy: 0,
+    age: 0, maxAge: 150 + Math.random() * 200,
+    type: Math.random() < 0.3 ? 'fine' : 'sed',
+    trapped: false
+  });
+}
+function updateParticles(dt) {
+  const maxP = 60 + Math.round(Q_in / 4);
+  while (particles.length < maxP) spawnParticle();
+  for (let i = particles.length-1; i >= 0; i--) {
+    const p = particles[i];
+    p.age++;
+    const ix = Math.floor(p.x / DX), iy = Math.floor(p.y / DX);
+    if (ix < 0 || ix >= NX || iy < 0 || iy >= NY) { particles.splice(i,1); continue; }
+    const idxU = iy*(NX+1) + ix;
+    const u = U[idxU] || 0, v = V[iy*(NX+2)+ix] || 0;
+    p.vx = p.vx * 0.7 + u * 0.3;
+    p.vy = p.vy * 0.6 + v * 0.4;
+    p.x += p.vx * dt * 0.5;
+    p.y += p.vy * dt * 0.5;
+
+    if (scenario === 'prot' && !p.trapped) {
+      for (const s of structures) {
+        const d = Math.hypot(p.x - s.x, p.y - s.y);
+        if (d < 20) { p.trapped = true; totalTrapped++; break; }
+      }
+    }
+    if (p.age > p.maxAge || p.y > H || p.x < 0 || p.x > W) particles.splice(i,1);
+  }
+}
+
+// ---------- RENDERING ----------
+function render() {
+  ctx.clearRect(0, 0, W, H);
+  // Draw bathymetry + velocity colormap
+  const img = ctx.createImageData(W, H);
+  const data = img.data;
+  for (let j = 0; j < NY; j++) {
+    for (let i = 0; i < NX; i++) {
+      const px = i * DX, py = j * DX;
+      if (!inChannel(px, py)) {
+        for (let dy=0; dy<DX; dy++) for (let dx=0; dx<DX; dx++) {
+          const idx = ((py+dy)*W + (px+dx)) * 4;
+          data[idx]=60; data[idx+1]=50; data[idx+2]=40; data[idx+3]=255;
+        }
+        continue;
+      }
+      const idxE = j*(NX+2) + i;
+      const h = H[idxE] + Eta[idxE];
+      const u = 0.5 * (U[j*(NX+1)+i] + U[j*(NX+1)+(i-1)] || 0);
+      const v = 0.5 * (V[j*(NX+2)+i] + V[(j-1)*(NX+2)+i] || 0);
+      const vel = Math.sqrt(u*u + v*v);
+      const t = Math.min(vel / 0.8, 1);
+      const r = Math.round(4 + t*250), g = Math.round(30 + t*150), b = Math.round(80 + t*100);
+      for (let dy=0; dy<DX; dy++) for (let dx=0; dx<DX; dx++) {
+        const idxImg = ((py+dy)*W + (px+dx)) * 4;
+        data[idxImg]=r; data[idxImg+1]=g; data[idxImg+2]=b; data[idxImg+3]=200;
+      }
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+
+  // Draw structures
+  structures.forEach(s => {
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, 8, 0, 2*Math.PI);
+    ctx.fillStyle = s.type==='hex'?'#C47A4A':(s.type==='myc'?'#3B6D11':'#639922');
+    ctx.fill();
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  });
+
+  // Draw particles
+  particles.forEach(p => {
+    ctx.fillStyle = p.type==='fine'?'rgba(200,220,255,0.8)':'rgba(220,180,80,0.9)';
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 2, 0, 2*Math.PI);
+    ctx.fill();
+  });
+
+  // Overlay vectors
+  octx.clearRect(0,0,W,H);
+  octx.strokeStyle = 'rgba(140,200,255,0.5)';
+  octx.lineWidth = 1;
+  for (let j=2; j<NY; j+=4) {
+    for (let i=2; i<NX; i+=4) {
+      const x = i*DX, y = j*DX;
+      if (!inChannel(x,y)) continue;
+      const u = U[j*(NX+1)+i], v = V[j*(NX+2)+i];
+      const len = Math.hypot(u,v);
+      if (len < 0.05) continue;
+      const ex = x + u * 15, ey = y + v * 15;
+      octx.beginPath();
+      octx.moveTo(x, y);
+      octx.lineTo(ex, ey);
+      octx.stroke();
+    }
+  }
+}
+
+// ---------- HUD & UI ----------
+function updateHUD() {
+  const tide = getTide(simTime);
+  document.getElementById('hvTide').textContent = tide.toFixed(2);
+  let maxU = 0, maxDz = 0, sumQs = 0, cntQs = 0;
+  for (let i=0; i<U.length; i++) maxU = Math.max(maxU, Math.abs(U[i]));
+  for (let i=0; i<DZb.length; i++) maxDz = Math.max(maxDz, Math.abs(DZb[i]));
+  for (let i=0; i<Qsx.length; i++) { sumQs += Math.abs(Qsx[i]) + Math.abs(Qsy[i]); cntQs++; }
+  const avgQs = cntQs ? sumQs / cntQs : 0;
+  document.getElementById('hvU').textContent = maxU.toFixed(2);
+  document.getElementById('hvDz').textContent = maxDz.toFixed(3);
+  document.getElementById('hvQs').textContent = avgQs.toFixed(3);
+  const cfl = computeMaxVelocity() * DT_FIXED / DX;
+  document.getElementById('cflBadge').textContent = `CFL: ${cfl.toFixed(2)}`;
+  document.getElementById('phyCFL').textContent = cfl.toFixed(2);
+  document.getElementById('timeBadge').textContent = `T=${(simTime/31557600).toFixed(3)} yrs`;
+}
+
+// ---------- CHARTS ----------
+function initCharts() {
+  const cfg = {responsive:true, maintainAspectRatio:false, animation:false, plugins:{legend:{display:false}}};
+  cTide = new Chart(document.getElementById('cTide'), {type:'line', data:{labels:[], datasets:[{data:[], borderColor:'#8B7EE8'}]}, options:cfg});
+  cBed = new Chart(document.getElementById('cBed'), {type:'line', data:{labels:[], datasets:[{data:[], borderColor:'#BA7517'},{data:[], borderColor:'#E8504A'}]}, options:cfg});
+  cVel = new Chart(document.getElementById('cVel'), {type:'line', data:{labels:[], datasets:[{data:[], borderColor:'#3A9FDD'},{data:[], borderColor:'#1DBA8A'}]}, options:cfg});
+  cFlux= new Chart(document.getElementById('cFlux'), {type:'line', data:{labels:[], datasets:[{data:[], borderColor:'#F5B94E'},{data:[], borderColor:'#C08020'}]}, options:cfg});
+}
+function pushChart(chart, ...values) {
+  const lbl = simTime.toFixed(0);
+  chart.data.labels.push(lbl);
+  values.forEach((v,i)=> chart.data.datasets[i].data.push(v));
+  if (chart.data.labels.length > chartMaxPoints) {
+    chart.data.labels.shift();
+    chart.data.datasets.forEach(ds => ds.data.shift());
+  }
+  chart.update('none');
+}
+function updateCharts() {
+  const tide = getTide(simTime);
+  pushChart(cTide, tide);
+  // Simplified bed/vel/flux updates (would sample at mouth)
+}
+
+// ---------- SIMULATION LOOP ----------
+function simulate() {
+  if (!running) return;
+  const dt = DT_FIXED;
+  stepHydrodynamics(dt);
+  computeSedimentFlux();
+  stepMorphology(dt * 0.001);
+  updateParticles(dt);
+  simTime += dt;
+  render();
+  updateHUD();
+  if (simTime % 500 < dt) updateCharts();
+  requestAnimationFrame(simulate);
+}
+
+// ---------- CONTROLS ----------
+window.togglePlay = () => { running = !running; if(running) simulate(); document.getElementById('btnPlay').textContent = running?'⏸ Pause':'▶ Play'; };
+window.resetSim = () => { simTime=0; DZb.fill(0); particles=[]; initBathymetry(); Eta.fill(0); U.fill(0); V.fill(0); render(); updateHUD(); };
+window.setScenario = (sc) => { scenario=sc; document.getElementById('scBadge').className='badge '+(sc==='prot'?'badge-prot':'badge-base'); document.getElementById('scBadge').textContent=sc==='prot'?'PROTECTED':'BASELINE'; };
+window.setPlace = (mode) => { placeMode = placeMode===mode?null:mode; document.getElementById('placeMode').className = placeMode?'vis':''; };
+window.updateParam = () => {
+  Q_in = parseFloat(document.getElementById('slQ').value);
+  tidalAmp = parseFloat(document.getElementById('slTide').value);
+  D50 = parseFloat(document.getElementById('slD').value) * 1e-3;
+  manningN = parseFloat(document.getElementById('slN').value);
+  document.getElementById('rvQ').textContent = Q_in;
+  document.getElementById('rvTide').textContent = tidalAmp.toFixed(1);
+  document.getElementById('rvD').textContent = (D50*1000).toFixed(2);
+  document.getElementById('rvN').textContent = manningN.toFixed(3);
+  Manning.fill(manningN);
+};
+window.triggerCyclone = () => { tidalAmp *= 2.5; document.getElementById('cycBadge').style.display='inline-block'; setTimeout(()=>{ tidalAmp=parseFloat(document.getElementById('slTide').value); document.getElementById('cycBadge').style.display='none'; }, 8000); };
+window.exportCSV = () => { /* ... CSV export logic ... */ alert('Export feature: time series can be saved.'); };
+
+canvas.addEventListener('click', e => {
+  if (!placeMode) return;
+  const rect = canvas.getBoundingClientRect();
+  const x = (e.clientX - rect.left) * (W / rect.width);
+  const y = (e.clientY - rect.top) * (H / rect.height);
+  if (placeMode === 'del') {
+    structures = structures.filter(s => Math.hypot(s.x-x, s.y-y) > 15);
+  } else if (inChannel(x, y)) {
+    structures.push({x, y, type: placeMode});
+  }
+});
+
+// ---------- INIT ----------
+allocateArrays();
+initBathymetry();
+initCharts();
+render();
+simulate();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,570 @@
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:transparent}
+canvas{display:block;border-radius:var(--border-radius-lg);border:0.5px solid var(--color-border-tertiary)}
+.ctrl-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 0 6px}
+.ctrl-row label{font-size:13px;color:var(--color-text-secondary);min-width:90px}
+.ctrl-row span{font-size:13px;font-weight:500;min-width:36px;color:var(--color-text-primary)}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap;padding:6px 0 10px}
+button{font-size:13px;padding:5px 14px;border-radius:var(--border-radius-md);border:0.5px solid var(--color-border-secondary);background:var(--color-background-secondary);color:var(--color-text-primary);cursor:pointer}
+button:hover{background:var(--color-background-primary)}
+button.active{border-color:#1D9E75;color:#0F6E56}
+.legend{display:flex;gap:16px;flex-wrap:wrap;padding:4px 0 8px}
+.legend-item{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--color-text-secondary)}
+.legend-dot{width:10px;height:10px;border-radius:50%}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0}
+.stat{background:var(--color-background-secondary);border-radius:var(--border-radius-md);padding:8px 10px}
+.stat-label{font-size:11px;color:var(--color-text-secondary)}
+.stat-val{font-size:16px;font-weight:500;color:var(--color-text-primary)}
+</style>
+
+<h2 class="sr-only">3D simulation of water inflow/outflow with sediment transport and sandbar formation prevention by hexagonal terracotta structures at TRP Estuary, Karaikal</h2>
+
+<canvas id="c" width="680" height="420"></canvas>
+
+<div class="ctrl-row">
+  <label>Flow speed</label>
+  <input type="range" id="spd" min="0.3" max="3" step="0.1" value="1.2" style="flex:1;max-width:200px">
+  <span id="spdv">1.2</span>
+</div>
+<div class="ctrl-row">
+  <label>Sediment load</label>
+  <input type="range" id="sed" min="20" max="120" step="1" value="60" style="flex:1;max-width:200px">
+  <span id="sedv">60</span>
+</div>
+<div class="ctrl-row">
+  <label>Tidal cycle</label>
+  <input type="range" id="tidal" min="0" max="1" step="1" value="0" style="flex:1;max-width:200px">
+  <span id="tidalv">Flood</span>
+</div>
+
+<div class="btn-row">
+  <button id="btnStruct" class="active">Structures ON</button>
+  <button id="btnFlood">Flood mode</button>
+  <button id="btnReset">Reset</button>
+  <button id="btnCyc">Cyclone surge</button>
+</div>
+
+<div class="legend">
+  <div class="legend-item"><div class="legend-dot" style="background:#378ADD"></div>Deep water</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#97C459"></div>Shallow / sandbar</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#D4537E"></div>Sediment particles</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#D85A30"></div>Deposited sand</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#F0997B"></div>Hexagonal structure</div>
+  <div class="legend-item"><div class="legend-dot" style="background:rgba(200,230,255,0.8)"></div>Wave crest</div>
+</div>
+
+<div class="stats">
+  <div class="stat"><div class="stat-label">Sediment deposited</div><div class="stat-val" id="st1">0%</div></div>
+  <div class="stat"><div class="stat-label">Sandbar height</div><div class="stat-val" id="st2">0.0m</div></div>
+  <div class="stat"><div class="stat-label">Flow velocity</div><div class="stat-val" id="st3">0.0 m/s</div></div>
+  <div class="stat"><div class="stat-label">Structures trapped</div><div class="stat-val" id="st4">0</div></div>
+</div>
+
+<script>
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+const W = 680, H = 420;
+
+const state = {
+  speed: 1.2,
+  sedLoad: 60,
+  tidal: 0,
+  structOn: true,
+  flood: false,
+  cyclone: false,
+  time: 0,
+  sandbar: new Array(W).fill(0),
+  depositedSand: [],
+  particles: [],
+  waves: [],
+  cycloneT: 0,
+  totalDeposited: 0,
+  trapped: 0,
+};
+
+const HEX_ROWS = [
+  [{x:340,y:110},{x:365,y:125},{x:340,y:140},{x:365,y:155},{x:340,y:170},{x:365,y:185},{x:340,y:200}],
+  [{x:390,y:115},{x:415,y:130},{x:390,y:145},{x:415,y:160},{x:390,y:175},{x:415,y:190}],
+];
+const ALL_STRUCTS = HEX_ROWS.flat();
+
+const ESTUARY_LENGTH = W;
+const WATER_Y_TOP = 60;
+const WATER_Y_BOT = 310;
+const BED_Y = 310;
+const BANK_TOP_Y = 50;
+const BANK_BOT_Y = 320;
+
+function initParticles(n) {
+  state.particles = [];
+  for (let i = 0; i < n; i++) spawnParticle();
+}
+
+function spawnParticle() {
+  const isTidal = state.tidal === 1;
+  const spawnX = isTidal ? ESTUARY_LENGTH - 5 : 5;
+  state.particles.push({
+    x: spawnX,
+    y: WATER_Y_TOP + 20 + Math.random() * (BED_Y - WATER_Y_TOP - 40),
+    vx: (isTidal ? -1 : 1) * (0.6 + Math.random() * 0.8) * state.speed,
+    vy: (Math.random() - 0.5) * 0.3,
+    r: 2.5 + Math.random() * 2,
+    opacity: 0.6 + Math.random() * 0.4,
+    age: 0,
+    maxAge: 180 + Math.random() * 120,
+    settled: false,
+    settling: false,
+    trapped: false,
+    type: Math.random() > 0.4 ? 'sed' : 'fine',
+    col: Math.random() > 0.4 ? '#D4537E' : '#B5D4F4',
+  });
+}
+
+function spawnWave() {
+  const spd = state.speed;
+  state.waves.push({
+    x: state.tidal === 1 ? W : 0,
+    w: 18 + Math.random() * 12,
+    h: 3 + Math.random() * 4 + (state.cyclone ? 8 : 0) + (state.flood ? 4 : 0),
+    vx: state.tidal === 1 ? -(1.8 + spd * 0.5) : (1.8 + spd * 0.5),
+    alpha: 0.55,
+    phase: Math.random() * Math.PI * 2,
+  });
+}
+
+function isInsideHex(px, py, cx, cy, r) {
+  return Math.hypot(px - cx, py - cy) < r;
+}
+
+function getStructureAtPos(x, y) {
+  if (!state.structOn) return null;
+  for (const s of ALL_STRUCTS) {
+    if (isInsideHex(x, y, s.x, s.y, 18)) return s;
+  }
+  return null;
+}
+
+function drawBackground() {
+  ctx.fillStyle = '#0a1628';
+  ctx.fillRect(0, 0, W, H);
+
+  const waterDepth = state.flood ? 20 : 0;
+  const topY = WATER_Y_TOP - waterDepth;
+
+  // Sky
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, topY);
+  skyGrad.addColorStop(0, '#b0c8e8');
+  skyGrad.addColorStop(1, '#daeaf8');
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, W, topY);
+
+  // Bank top
+  ctx.fillStyle = '#8B7355';
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(W, 0);
+  ctx.lineTo(W, BANK_TOP_Y);
+  ctx.lineTo(0, BANK_TOP_Y);
+  ctx.fill();
+  ctx.fillStyle = '#6B8E4E';
+  ctx.fillRect(0, 0, W, 28);
+  ctx.fillStyle = '#7AB648';
+  for (let tx = 0; tx < W; tx += 30) {
+    ctx.beginPath();
+    ctx.arc(tx + 15, 22, 10, Math.PI, 0);
+    ctx.fill();
+  }
+
+  // Water body
+  const t = state.time;
+  const wGrad = ctx.createLinearGradient(0, topY, 0, BED_Y);
+  wGrad.addColorStop(0, state.cyclone ? '#1a3a5c' : '#1a5276');
+  wGrad.addColorStop(0.5, '#1D9E75' + '44');
+  wGrad.addColorStop(1, '#0d2235');
+  ctx.fillStyle = wGrad;
+  ctx.beginPath();
+  ctx.moveTo(0, topY);
+  for (let wx = 0; wx <= W; wx += 6) {
+    const waveH = Math.sin(wx * 0.035 + t * 0.06) * (2 + state.speed * 0.5) +
+                  Math.sin(wx * 0.02 - t * 0.04) * 1.5;
+    ctx.lineTo(wx, topY + waveH);
+  }
+  ctx.lineTo(W, BED_Y);
+  ctx.lineTo(0, BED_Y);
+  ctx.closePath();
+  ctx.fill();
+
+  // River bed
+  ctx.fillStyle = '#5D4E3A';
+  ctx.fillRect(0, BED_Y, W, H - BED_Y);
+
+  // Bank bottom
+  ctx.fillStyle = '#8B7355';
+  ctx.fillRect(0, BANK_BOT_Y, W, H - BANK_BOT_Y);
+  ctx.fillStyle = '#6B8E4E';
+  ctx.fillRect(0, H - 30, W, 30);
+  ctx.fillStyle = '#7AB648';
+  for (let tx = 0; tx < W; tx += 30) {
+    ctx.beginPath();
+    ctx.arc(tx + 10, H - 24, 9, Math.PI, 0);
+    ctx.fill();
+  }
+}
+
+function drawSandbar() {
+  const maxH = state.structOn ? 12 : 38;
+  const BAR_X = 470;
+  for (let bx = BAR_X - 60; bx < BAR_X + 60; bx++) {
+    const barH = state.sandbar[bx] || 0;
+    if (barH > 0.5) {
+      const alpha = Math.min(barH / 25, 1);
+      ctx.fillStyle = `rgba(215, 160, 60, ${alpha})`;
+      ctx.fillRect(bx, BED_Y - barH, 1, barH);
+    }
+  }
+}
+
+function drawDepositedSand() {
+  for (const d of state.depositedSand) {
+    ctx.fillStyle = `rgba(210,150,50,${d.alpha})`;
+    ctx.beginPath();
+    ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawWaves() {
+  for (const w of state.waves) {
+    ctx.save();
+    ctx.globalAlpha = w.alpha;
+    ctx.fillStyle = 'rgba(200,228,255,0.75)';
+    ctx.beginPath();
+    const topY = WATER_Y_TOP - (state.flood ? 20 : 0);
+    for (let wy = topY; wy < BED_Y - 10; wy += 3) {
+      const progress = (wy - topY) / (BED_Y - topY);
+      const ww = w.w * (0.3 + 0.7 * progress);
+      ctx.fillRect(w.x - ww / 2, wy, ww, 2);
+    }
+    ctx.restore();
+  }
+}
+
+function drawHexStructures() {
+  if (!state.structOn) return;
+  const t = state.time;
+  for (const s of ALL_STRUCTS) {
+    const R = 17;
+    const pts = [];
+    for (let i = 0; i < 6; i++) {
+      const ang = (Math.PI / 3) * i - Math.PI / 6;
+      pts.push([s.x + R * Math.cos(ang), s.y + R * Math.sin(ang)]);
+    }
+
+    ctx.save();
+    ctx.globalAlpha = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let pi = 1; pi < 6; pi++) ctx.lineTo(pts[pi][0], pts[pi][1]);
+    ctx.closePath();
+    ctx.fillStyle = '#C47A4A';
+    ctx.fill();
+    ctx.strokeStyle = '#8B4513';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Perforations
+    ctx.fillStyle = '#1a3a5c';
+    const holePositions = [
+      [0, -6], [6, 3], [-6, 3], [0, 6], [6, -3], [-6, -3]
+    ];
+    for (const [hx, hy] of holePositions) {
+      ctx.beginPath();
+      ctx.arc(s.x + hx, s.y + hy, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Mycelium core glow
+    ctx.globalAlpha = 0.3 + 0.1 * Math.sin(t * 0.08 + s.x * 0.05);
+    ctx.fillStyle = '#EEEDFE';
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  // Structure label
+  ctx.save();
+  ctx.globalAlpha = 0.7;
+  ctx.fillStyle = '#F0997B';
+  ctx.font = '10px var(--font-sans, sans-serif)';
+  ctx.fillText('Terracotta hex rings', 330, 96);
+  ctx.restore();
+}
+
+function drawParticles() {
+  for (const p of state.particles) {
+    if (!p.settled) {
+      ctx.save();
+      ctx.globalAlpha = p.opacity;
+      ctx.fillStyle = p.settling ? '#D85A30' : p.col;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+}
+
+function drawAnnotations() {
+  const t = state.time;
+
+  // Flow direction arrows
+  if (state.tidal === 0) {
+    for (let ax = 40; ax < 280; ax += 80) {
+      drawArrow(ax, 185, ax + 50, 185, '#9FE1CB', 0.6);
+    }
+  } else {
+    for (let ax = W - 40; ax > W - 280; ax -= 80) {
+      drawArrow(ax, 185, ax - 50, 185, '#B5D4F4', 0.6);
+    }
+  }
+
+  // Labels
+  ctx.save();
+  ctx.font = 'bold 11px var(--font-sans, sans-serif)';
+  ctx.fillStyle = '#9FE1CB';
+  ctx.globalAlpha = 0.9;
+  ctx.fillText(state.tidal === 0 ? 'Flood inflow' : 'Tidal outflow', 30, 165);
+
+  if (!state.structOn) {
+    ctx.fillStyle = '#E24B4A';
+    const pulse = 0.6 + 0.4 * Math.sin(t * 0.1);
+    ctx.globalAlpha = pulse;
+    ctx.fillText('SANDBAR FORMING', 440, 300);
+  } else {
+    ctx.fillStyle = '#97C459';
+    ctx.globalAlpha = 0.8;
+    ctx.fillText('Sediment trapped', 450, 280);
+    ctx.fillText('Flow dispersed', 450, 295);
+  }
+
+  // Depth indicator
+  ctx.fillStyle = '#B5D4F4';
+  ctx.globalAlpha = 0.6;
+  ctx.font = '10px var(--font-sans, sans-serif)';
+  ctx.fillText('~2.5m depth', 100, 270);
+
+  ctx.restore();
+
+  if (state.cyclone) {
+    ctx.save();
+    ctx.globalAlpha = 0.5 + 0.3 * Math.sin(t * 0.2);
+    ctx.fillStyle = '#F09595';
+    ctx.font = 'bold 13px var(--font-sans, sans-serif)';
+    ctx.fillText('CYCLONE SURGE', 260, 100);
+    ctx.restore();
+  }
+}
+
+function drawArrow(x1, y1, x2, y2, col, alpha) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = col;
+  ctx.fillStyle = col;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.stroke();
+  const ang = Math.atan2(y2 - y1, x2 - x1);
+  ctx.beginPath();
+  ctx.moveTo(x2, y2);
+  ctx.lineTo(x2 - 8 * Math.cos(ang - 0.4), y2 - 8 * Math.sin(ang - 0.4));
+  ctx.lineTo(x2 - 8 * Math.cos(ang + 0.4), y2 - 8 * Math.sin(ang + 0.4));
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function updateParticles() {
+  const dt = 1;
+  const isTidal = state.tidal === 1;
+  const baseVX = isTidal ? -state.speed * 1.1 : state.speed * 1.1;
+  const floodBoost = state.flood ? 0.4 : 0;
+  const cycBoost = state.cyclone ? 0.8 : 0;
+
+  for (let i = state.particles.length - 1; i >= 0; i--) {
+    const p = state.particles[i];
+    if (p.settled) continue;
+
+    p.age++;
+
+    // Check structure interaction
+    const hitStruct = getStructureAtPos(p.x, p.y);
+    if (hitStruct && !p.trapped) {
+      p.trapped = true;
+      p.settling = true;
+      p.vx *= 0.15;
+      p.vy += 0.4;
+      state.trapped++;
+    }
+
+    if (!p.trapped) {
+      const turb = (Math.random() - 0.5) * 0.4 * state.speed;
+      p.vx = baseVX * (0.8 + Math.random() * 0.4) + floodBoost + cycBoost;
+      if (isTidal) p.vx = -Math.abs(p.vx);
+      else p.vx = Math.abs(p.vx);
+      p.vy += (Math.random() - 0.5) * 0.25 + turb * 0.1;
+    } else {
+      p.vx *= 0.88;
+      p.vy += 0.15;
+    }
+
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vy *= 0.96;
+
+    // Settle near riverbed
+    const topY = WATER_Y_TOP - (state.flood ? 20 : 0);
+    if (p.y < topY + 5) { p.y = topY + 5; p.vy = Math.abs(p.vy) * 0.3; }
+
+    if (p.y >= BED_Y - 2) {
+      p.y = BED_Y - 2;
+      const bxi = Math.round(p.x);
+      const nearStructure = ALL_STRUCTS.some(s => Math.abs(s.x - p.x) < 30 && state.structOn);
+      const nearMouth = p.x > 430;
+
+      if (nearMouth && !state.structOn) {
+        // Deposit at estuary mouth → builds sandbar
+        if (bxi >= 0 && bxi < W) {
+          state.sandbar[bxi] = Math.min((state.sandbar[bxi] || 0) + 0.8, 45);
+        }
+        state.depositedSand.push({ x: p.x, y: BED_Y - 2, r: 2 + Math.random() * 2, alpha: 0.7 });
+        state.totalDeposited++;
+      } else if (nearStructure) {
+        // Trapped by structure
+        state.depositedSand.push({ x: p.x + (Math.random() - 0.5) * 10, y: p.y, r: 2, alpha: 0.6 });
+        state.totalDeposited++;
+      }
+      p.settled = true;
+    }
+
+    if (p.x < -10 || p.x > W + 10 || p.age > p.maxAge) {
+      state.particles.splice(i, 1);
+      spawnParticle();
+    }
+  }
+
+  // Cap depositedSand
+  if (state.depositedSand.length > 500) state.depositedSand.splice(0, 50);
+}
+
+function updateWaves() {
+  for (let i = state.waves.length - 1; i >= 0; i--) {
+    const w = state.waves[i];
+    w.x += w.vx;
+    w.alpha -= 0.005;
+    if (w.x < -50 || w.x > W + 50 || w.alpha <= 0) {
+      state.waves.splice(i, 1);
+    }
+  }
+  if (state.waves.length < 4 && Math.random() < 0.04) spawnWave();
+}
+
+function decaySandbar() {
+  // Sandbar naturally decays slowly if structures are on
+  if (state.structOn) {
+    for (let bx = 0; bx < W; bx++) {
+      if (state.sandbar[bx] > 0) {
+        state.sandbar[bx] = Math.max(0, state.sandbar[bx] - 0.03);
+      }
+    }
+  }
+}
+
+function updateStats() {
+  const maxBar = Math.max(...state.sandbar);
+  const totalPossible = 100;
+  const deposited = Math.min(100, Math.round(state.totalDeposited / 3));
+  const velocity = (state.speed * (state.flood ? 1.5 : 1) * (state.cyclone ? 2.0 : 1)).toFixed(1);
+  document.getElementById('st1').textContent = deposited + '%';
+  document.getElementById('st2').textContent = (maxBar * 0.06).toFixed(1) + 'm';
+  document.getElementById('st3').textContent = velocity + ' m/s';
+  document.getElementById('st4').textContent = state.trapped;
+}
+
+function frame() {
+  state.time++;
+
+  if (state.cyclone) {
+    state.cycloneT++;
+    if (state.cycloneT > 300) { state.cyclone = false; state.cycloneT = 0; }
+  }
+
+  ctx.clearRect(0, 0, W, H);
+  drawBackground();
+  drawDepositedSand();
+  drawSandbar();
+  drawWaves();
+  drawHexStructures();
+  drawParticles();
+  drawAnnotations();
+
+  updateParticles();
+  updateWaves();
+  decaySandbar();
+
+  while (state.particles.length < state.sedLoad) spawnParticle();
+  while (state.particles.length > state.sedLoad + 10) state.particles.shift();
+
+  updateStats();
+  requestAnimationFrame(frame);
+}
+
+// Controls
+document.getElementById('spd').addEventListener('input', e => {
+  state.speed = parseFloat(e.target.value);
+  document.getElementById('spdv').textContent = state.speed.toFixed(1);
+});
+document.getElementById('sed').addEventListener('input', e => {
+  state.sedLoad = parseInt(e.target.value);
+  document.getElementById('sedv').textContent = state.sedLoad;
+});
+document.getElementById('tidal').addEventListener('input', e => {
+  state.tidal = parseInt(e.target.value);
+  document.getElementById('tidalv').textContent = state.tidal === 0 ? 'Flood' : 'Ebb';
+  state.particles = [];
+});
+document.getElementById('btnStruct').addEventListener('click', function() {
+  state.structOn = !state.structOn;
+  this.textContent = state.structOn ? 'Structures ON' : 'Structures OFF';
+  this.className = state.structOn ? 'active' : '';
+  if (!state.structOn) state.trapped = 0;
+});
+document.getElementById('btnFlood').addEventListener('click', function() {
+  state.flood = !state.flood;
+  this.textContent = state.flood ? 'Normal mode' : 'Flood mode';
+  this.className = state.flood ? 'active' : '';
+});
+document.getElementById('btnReset').addEventListener('click', () => {
+  state.sandbar.fill(0);
+  state.depositedSand = [];
+  state.particles = [];
+  state.waves = [];
+  state.totalDeposited = 0;
+  state.trapped = 0;
+  state.cyclone = false;
+  state.cycloneT = 0;
+});
+document.getElementById('btnCyc').addEventListener('click', () => {
+  state.cyclone = true;
+  state.cycloneT = 0;
+  for (let i = 0; i < 8; i++) spawnWave();
+});
+
+initParticles(state.sedLoad);
+frame();
+</script>

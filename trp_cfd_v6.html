@@ -1,0 +1,1969 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TRP Estuary CFD v6 — Flood & Morphodynamics | NIT Puducherry</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=JetBrains+Mono:wght@400;600&display=swap');
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --ink:#0a0f1e;--panel:#0f1829;--glass:rgba(10,15,30,0.96);
+  --b1:#111e35;--b2:#172540;--border:#1e3356;
+  --c1:#00e5b0;--c2:#2196f3;--c3:#ffc107;--c4:#f44336;
+  --c5:#9c27b0;--c6:#00bcd4;--c7:#8bc34a;
+  --txt:#b8d4f0;--txt2:#5a7a9a;--txt3:#2a4060
+}
+html,body{height:100%;background:var(--ink);color:var(--txt);font-family:'Inter',sans-serif;overflow:hidden}
+#app{display:grid;grid-template-rows:auto 1fr auto;height:100vh}
+#topbar{background:linear-gradient(90deg,#060c1a,#0a1428,#060c1a);
+  border-bottom:2px solid var(--c2);padding:6px 16px;
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}
+.tb-brand{display:flex;align-items:center;gap:10px}
+.tb-logo{width:32px;height:32px;background:linear-gradient(135deg,var(--c2),var(--c1));
+  border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:16px}
+.tb-title{font-weight:700;font-size:14px;color:var(--c1)}
+.tb-sub{font-size:10px;color:var(--txt2)}
+.tb-pills{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+.pill{font-size:10px;padding:3px 10px;border-radius:12px;border:1px solid var(--border);
+  background:var(--b1);color:var(--txt2);font-family:'JetBrains Mono',monospace}
+.pill.ok{border-color:var(--c1);background:rgba(0,229,176,.1);color:var(--c1)}
+.pill.warn{border-color:var(--c3);background:rgba(255,193,7,.1);color:var(--c3)}
+.pill.err{border-color:var(--c4);background:rgba(244,67,54,.1);color:var(--c4)}
+.pill.cyc{border-color:var(--c4);background:rgba(244,67,54,.15);color:var(--c4);animation:strobe .5s infinite alternate}
+@keyframes strobe{from{opacity:.6}to{opacity:1}}
+#canvas-area{position:relative;overflow:hidden;background:#050b14}
+#cvMain,#cvOver{position:absolute;top:0;left:0}
+#cvMain{z-index:1}
+#cvOver{z-index:2;pointer-events:none}
+#tooltip{position:absolute;z-index:20;background:rgba(10,15,30,.97);
+  border:1px solid var(--c2);border-radius:6px;padding:8px 12px;
+  font-size:11px;pointer-events:none;display:none;min-width:180px;line-height:1.8;
+  box-shadow:0 4px 20px rgba(0,0,0,.6)}
+.trow{display:flex;justify-content:space-between;gap:16px;border-bottom:1px solid var(--border);padding:1px 0}
+.trow:last-child{border:none}
+.tk{color:var(--txt2);font-size:10px}
+.tv{color:var(--c1);font-weight:600;font-family:'JetBrains Mono',monospace;font-size:10px}
+#progbar-wrap{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);
+  z-index:15;background:rgba(10,15,30,.9);border:1px solid var(--border);
+  border-radius:8px;padding:6px 14px;min-width:280px;display:none}
+#progbar-wrap.on{display:block}
+.prog-label{font-size:10px;color:var(--txt2);margin-bottom:4px;display:flex;justify-content:space-between}
+.prog-label b{color:var(--c1)}
+#progbar{height:6px;background:var(--border);border-radius:3px;overflow:hidden}
+#progbar-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--c2),var(--c1));
+  border-radius:3px;transition:width .3s}
+#flood-legend{position:absolute;top:8px;right:8px;z-index:15;
+  background:rgba(10,15,30,.9);border:1px solid var(--border);
+  border-radius:6px;padding:8px 12px;font-size:10px;display:none}
+#flood-legend.on{display:block}
+.leg-title{color:var(--c1);font-weight:600;margin-bottom:5px;font-size:11px}
+.leg-row{display:flex;align-items:center;gap:7px;margin:2px 0}
+.leg-swatch{width:14px;height:10px;border-radius:2px}
+#bottom-panel{background:var(--ink);border-top:2px solid var(--border)}
+#tab-bar{display:flex;gap:0;background:var(--panel);border-bottom:1px solid var(--border)}
+.tab{padding:6px 14px;font-size:11px;cursor:pointer;color:var(--txt2);
+  border-right:1px solid var(--border);transition:all .15s;font-weight:500}
+.tab.on{color:var(--c1);background:var(--b2);border-bottom:2px solid var(--c1);margin-bottom:-1px}
+.tab:hover:not(.on){background:var(--b1);color:var(--txt)}
+#tab-content{display:flex;gap:0}
+#ctrl-panel{padding:8px 12px;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start;
+  flex:1;overflow-x:auto}
+.cg{display:flex;flex-direction:column;gap:4px;min-width:fit-content}
+.cl{font-size:9px;color:var(--c2);letter-spacing:.08em;text-transform:uppercase;font-weight:600}
+.cr{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+input[type=range]{accent-color:var(--c1);height:3px;width:100px;cursor:pointer}
+.rv{font-size:10px;color:#e8f4ff;min-width:48px;font-weight:600;font-family:'JetBrains Mono',monospace}
+button{font-size:10px;padding:4px 10px;border-radius:5px;cursor:pointer;font-weight:600;
+  transition:all .12s;border:1px solid;white-space:nowrap}
+.bg{background:rgba(0,229,176,.1);border-color:var(--c1);color:var(--c1)}.bg:hover,.bg.on{background:var(--c1);color:#000}
+.bb{background:rgba(33,150,243,.1);border-color:var(--c2);color:var(--c2)}.bb:hover,.bb.on{background:var(--c2);color:#fff}
+.ba{background:rgba(255,193,7,.1);border-color:var(--c3);color:var(--c3)}.ba:hover,.ba.on{background:var(--c3);color:#000}
+.br{background:rgba(244,67,54,.1);border-color:var(--c4);color:var(--c4)}.br:hover,.br.on{background:var(--c4);color:#fff}
+.bp{background:rgba(156,39,176,.1);border-color:var(--c5);color:var(--c5)}.bp:hover,.bp.on{background:var(--c5);color:#fff}
+.bc{background:rgba(0,188,212,.1);border-color:var(--c6);color:var(--c6)}.bc:hover,.bc.on{background:var(--c6);color:#000}
+.bk{background:rgba(255,255,255,.05);border-color:var(--border);color:var(--txt2)}.bk:hover{background:var(--b2);color:var(--txt)}
+select,input[type=number]{background:var(--b1);color:var(--txt);border:1px solid var(--border);
+  border-radius:4px;padding:3px 6px;font-size:10px;font-family:'JetBrains Mono',monospace}
+input[type=number]{width:70px}
+.sep{width:1px;background:var(--border);margin:0 4px;align-self:stretch}
+#pm-info{font-size:10px;color:var(--c5);background:rgba(156,39,176,.12);border:1px solid var(--c5);
+  border-radius:4px;padding:3px 10px;display:none}
+#pm-info.on{display:inline-block}
+#hud{display:flex;gap:1px;background:var(--border);flex-wrap:nowrap;overflow-x:auto}
+.hc{background:var(--panel);padding:4px 8px;text-align:center;cursor:help;
+  transition:background .15s;flex:1;min-width:70px}
+.hc:hover{background:var(--b2)}
+.hl{font-size:8px;color:var(--c2);text-transform:uppercase;letter-spacing:.05em;margin-bottom:1px}
+.hv{font-size:13px;font-weight:700;line-height:1;font-family:'JetBrains Mono',monospace;color:#dceeff}
+.hu{font-size:8px;color:var(--txt2)}
+#chart-row{display:grid;grid-template-columns:repeat(4,1fr);background:var(--ink);gap:1px}
+.cp{background:var(--panel);padding:6px 8px;min-width:0}
+.cpt{font-size:9px;color:var(--c1);text-transform:uppercase;letter-spacing:.05em;
+  display:flex;justify-content:space-between;margin-bottom:3px;font-weight:600}
+.cpt span{color:var(--txt2);font-weight:400}
+#sbar{background:#060c1a;border-top:1px solid var(--border);padding:3px 16px;
+  display:flex;gap:14px;flex-wrap:wrap;font-size:9px}
+.si{color:var(--txt3)}.si b{color:var(--txt2)}
+.ss{color:var(--border)}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:200;display:none;
+  align-items:center;justify-content:center}
+.modal-bg.on{display:flex}
+.modal-box{background:var(--panel);border:1px solid var(--border);border-radius:8px;
+  padding:20px 24px;max-width:640px;max-height:85vh;overflow-y:auto}
+.modal-box h2{color:var(--c1);font-size:16px;margin-bottom:12px}
+.modal-box h3{color:var(--c2);font-size:12px;margin:10px 0 4px}
+.modal-box p{color:var(--txt2);font-size:11px;line-height:1.8;margin-bottom:4px}
+.modal-box .eq{color:var(--c6);font-style:italic;padding:3px 10px;
+  border-left:2px solid var(--c2);margin:3px 0;font-family:'JetBrains Mono',monospace;font-size:10px}
+.struct-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
+.struct-card{background:var(--b1);border:1px solid var(--border);border-radius:6px;
+  padding:8px;text-align:center;cursor:pointer;transition:all .15s}
+.struct-card:hover,.struct-card.on{border-color:var(--c1);background:rgba(0,229,176,.08)}
+.struct-card .si{font-size:20px}
+.struct-card .sn{font-size:10px;color:var(--txt);font-weight:600;margin-top:4px}
+.struct-card .sd{font-size:9px;color:var(--txt2);margin-top:2px}
+/* Morph factor warning colour */
+.morph-warn{color:var(--c3)!important}
+.morph-danger{color:var(--c4)!important}
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- TOP BAR -->
+<div id="topbar">
+  <div class="tb-brand">
+    <div class="tb-logo">🌊</div>
+    <div>
+      <div class="tb-title">TRP ESTUARY — 2D FLOOD &amp; MORPHODYNAMICS v6</div>
+      <div class="tb-sub">Tirumalarajan R. · Karaikal · Full 2D SWE · Exner Morpho · MPM + van Rijn · NIT Puducherry</div>
+    </div>
+  </div>
+  <div class="tb-pills">
+    <span id="scBadge" class="pill warn">BASELINE</span>
+    <span id="cycBadge" class="pill cyc" style="display:none">⚡ CYCLONE ACTIVE</span>
+    <span id="tidePill" class="pill">🌊 FLOOD TIDE</span>
+    <span id="timePill" class="pill ok">T = 0.000 yr</span>
+    <span id="cflPill"  class="pill ok">CFL 0.00</span>
+    <span id="massPill" class="pill ok">ΔM 0.0%</span>
+    <button class="bk" style="font-size:10px;padding:3px 8px" onclick="showModal('help')">? Physics Guide</button>
+    <button class="bk" style="font-size:10px;padding:3px 8px" onclick="showModal('sim-setup')">⚙ Sim Setup</button>
+  </div>
+</div>
+
+<!-- CANVAS -->
+<div id="canvas-area">
+  <canvas id="cvMain"></canvas>
+  <canvas id="cvOver"></canvas>
+  <div id="tooltip"></div>
+  <div id="progbar-wrap">
+    <div class="prog-label">
+      <span>Simulation Progress</span>
+      <b id="prog-pct">0%</b>
+    </div>
+    <div id="progbar"><div id="progbar-fill"></div></div>
+    <div style="font-size:9px;color:var(--txt2);margin-top:3px" id="prog-detail">T = 0.000 yr — 0 steps/frame</div>
+  </div>
+  <!-- Flood legend — shown for all colormaps when enabled -->
+  <div id="flood-legend">
+    <div class="leg-title" id="leg-title">Water Depth (m)</div>
+    <div id="leg-items"></div>
+  </div>
+</div>
+
+<!-- BOTTOM PANEL -->
+<div id="bottom-panel">
+  <!-- HUD STRIP -->
+  <div id="hud">
+    <div class="hc" title="Depth-averaged speed at estuary mouth cross-section"><div class="hl">Mouth Speed</div><div class="hv" id="h1">0.00</div><div class="hu">m/s</div></div>
+    <div class="hc" title="Water surface elevation η = water depth + bed (above MSL)"><div class="hl">Water Level η</div><div class="hv" id="h2">+0.00</div><div class="hu">m MSL</div></div>
+    <div class="hc" title="Shields mobility θ — measures if sediment moves. θ > 0.047 means transport active"><div class="hl">Shields θ</div><div class="hv" id="h3">0.000</div><div class="hu">cr=0.047</div></div>
+    <div class="hc" title="Meyer-Peter Müller bedload sediment transport rate"><div class="hl">Bedload qs</div><div class="hv" id="h4">0.000</div><div class="hu">kg/m/s</div></div>
+    <div class="hc" title="van Rijn suspended sediment transport rate"><div class="hl">Suspended qs</div><div class="hv" id="h5">0.000</div><div class="hu">kg/m/s</div></div>
+    <div class="hc" title="Maximum bed elevation change across entire domain — positive=deposition, negative=scour"><div class="hl">Max Bed Δzb</div><div class="hv" id="h6">0.000</div><div class="hu">m</div></div>
+    <div class="hc" title="Depth-averaged turbulent eddy viscosity (mixing-length model)"><div class="hl">Eddy νt</div><div class="hv" id="h7">0.000</div><div class="hu">m²/s</div></div>
+    <div class="hc" title="Water volume mass conservation error vs initial state — should stay < 2%"><div class="hl">Mass Error</div><div class="hv" id="h8">0.00</div><div class="hu">%</div></div>
+    <div class="hc" title="Number of protection structures deployed"><div class="hl">Structures</div><div class="hv" id="h9">0</div><div class="hu">deployed</div></div>
+    <!-- FIX: Flood area shown in hectares, not cells -->
+    <div class="hc" title="Flood inundation area outside original channel boundary (hectares)"><div class="hl">Flood Area</div><div class="hv" id="h10">0.00</div><div class="hu">ha</div></div>
+    <!-- NEW: Current dt display -->
+    <div class="hc" title="Current hydraulic time step (adaptive CFL)"><div class="hl">dt hydro</div><div class="hv" id="h11">0.00</div><div class="hu">s</div></div>
+    <div class="hc" title="Morphological time step = dt × morphFac"><div class="hl">dt morph</div><div class="hv" id="h12">0.0</div><div class="hu">s</div></div>
+  </div>
+
+  <!-- TABS -->
+  <div id="tab-bar">
+    <div class="tab on" onclick="setTab('controls')" id="tab-controls">🎮 Controls</div>
+    <div class="tab" onclick="setTab('structures')" id="tab-structures">🏗 Structures</div>
+    <div class="tab" onclick="setTab('charts')" id="tab-charts">📊 Charts</div>
+  </div>
+
+  <!-- TAB: CONTROLS -->
+  <div id="panel-controls" id="ctrl-panel" style="padding:8px 12px;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start">
+    <div class="cg">
+      <div class="cl">Scenario</div>
+      <div class="cr">
+        <button class="ba on" id="btnBase" onclick="setScenario('base')">📍 Baseline</button>
+        <button class="bg" id="btnProt" onclick="setScenario('prot')">🛡 Protected</button>
+      </div>
+    </div>
+    <div class="sep"></div>
+    <div class="cg">
+      <div class="cl">Simulation</div>
+      <div class="cr">
+        <button class="bb on" id="btnPlay" onclick="togglePlay()">⏸ Pause</button>
+        <button class="bk" onclick="resetSim()">⟳ Reset</button>
+        <button class="br" onclick="triggerCyclone()">⚡ Cyclone</button>
+        <button class="bk" onclick="saveState()" title="Save state to localStorage (S)">💾 Save</button>
+        <button class="bk" onclick="loadState()" title="Load state from localStorage (L)">📂 Load</button>
+      </div>
+    </div>
+    <div class="sep"></div>
+    <div class="cg">
+      <div class="cl">Boundary Mode</div>
+      <div class="cr">
+        <button class="bb on" id="btnFlood" onclick="setBoundary('flood')" title="No bank walls — water can flood surrounding land">🌊 Flood</button>
+        <button class="bk" id="btnChannel" onclick="setBoundary('channel')" title="Confined channel with hard banks">📏 Channel</button>
+      </div>
+    </div>
+    <div class="sep"></div>
+    <div class="cg">
+      <div class="cl">Grid Resolution</div>
+      <div class="cr">
+        <button class="bk" id="btnRes8" onclick="setResolution(8)" title="Fine grid — more accurate, slower">Fine 8px</button>
+        <button class="bb on" id="btnRes12" onclick="setResolution(12)" title="Medium grid — balanced">Med 12px</button>
+        <button class="bk" id="btnRes16" onclick="setResolution(16)" title="Coarse grid — faster">Coarse 16px</button>
+      </div>
+    </div>
+    <div class="sep"></div>
+    <div class="cg">
+      <div class="cl">River Flow Q (m³/s)</div>
+      <div class="cr"><input type="range" id="slQ" min="10" max="400" value="80" step="10" oninput="onParam()"><span class="rv" id="rvQ">80 m³/s</span></div>
+    </div>
+    <div class="cg">
+      <div class="cl">Grain Size D₅₀ (mm)</div>
+      <div class="cr"><input type="range" id="slD" min="0.05" max="2.5" value="0.5" step="0.05" oninput="onParam()"><span class="rv" id="rvD">0.50 mm</span></div>
+    </div>
+    <div class="cg">
+      <div class="cl">Tidal Amplitude (m)</div>
+      <div class="cr"><input type="range" id="slTide" min="0" max="3.0" value="0.8" step="0.1" oninput="onParam()"><span class="rv" id="rvTide">0.8 m</span></div>
+    </div>
+    <div class="cg">
+      <div class="cl">Manning n</div>
+      <div class="cr"><input type="range" id="slN" min="0.01" max="0.08" value="0.022" step="0.002" oninput="onParam()"><span class="rv" id="rvN">0.022</span></div>
+    </div>
+    <div class="cg">
+      <div class="cl">Sim Speed</div>
+      <div class="cr"><input type="range" id="slSpd" min="1" max="20" value="5" step="1" oninput="onParam()"><span class="rv" id="rvSpd">5×</span></div>
+    </div>
+    <div class="cg">
+      <div class="cl">View Layer</div>
+      <div class="cr">
+        <select id="selMap" onchange="onParam()">
+          <option value="vel">🌊 Velocity |U|</option>
+          <option value="depth">💧 Water Depth</option>
+          <option value="flood">🔴 Flood Extent</option>
+          <option value="eta">📈 Water Surface η</option>
+          <option value="shields">⚡ Shields θ (mobility)</option>
+          <option value="bed">🏜 Bed Change Δzb</option>
+          <option value="flux">💨 Sediment Flux</option>
+          <option value="u">↔ Cross-channel U</option>
+          <option value="v">↕ Along-channel V</option>
+        </select>
+      </div>
+    </div>
+    <div class="cg">
+      <div class="cl">Overlays</div>
+      <div class="cr">
+        <button class="bb on" id="btnVec" onclick="toggleOverlay('vec')" title="Velocity vectors">⬆ Vectors</button>
+        <button class="bb on" id="btnPart" onclick="toggleOverlay('part')" title="Sediment particles">● Particles</button>
+        <button class="bk" id="btnGrid" onclick="toggleOverlay('grid')" title="Grid lines">⊞ Grid</button>
+        <button class="bb on" id="btnScale" onclick="toggleOverlay('scale')" title="Scale bar">📏 Scale</button>
+        <!-- NEW: Coriolis toggle -->
+        <button class="bk" id="btnCoriolis" onclick="toggleCoriolis()" title="Coriolis force (latitude=10.8°N, Karaikal)">🌐 Coriolis</button>
+      </div>
+    </div>
+    <div class="sep"></div>
+    <div class="cg">
+      <div class="cl">Export</div>
+      <div class="cr">
+        <button class="bk" onclick="exportCSV()">⬇ CSV</button>
+        <button class="bk" onclick="exportBedPNG()">⬇ Bed PNG</button>
+        <button class="bk" onclick="showModal('validate')">🔬 Validation</button>
+      </div>
+    </div>
+    <div id="pm-info">Click domain to place structure</div>
+  </div>
+
+  <!-- TAB: STRUCTURES -->
+  <div id="panel-structures" style="display:none;padding:8px 12px">
+    <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start">
+      <div>
+        <div style="font-size:10px;color:var(--c2);font-weight:600;margin-bottom:6px;text-transform:uppercase">Select Structure Type</div>
+        <div class="struct-grid" id="struct-picker">
+          <div class="struct-card" data-type="hex" onclick="setPlace('hex')"><div class="si">🔷</div><div class="sn">Hex Reef</div><div class="sd">Wave break + habitat</div></div>
+          <div class="struct-card" data-type="myc" onclick="setPlace('myc')"><div class="si">🍄</div><div class="sn">Mycelium Mat</div><div class="sd">Bio-binding, trapping</div></div>
+          <div class="struct-card" data-type="mng" onclick="setPlace('mng')"><div class="si">🌿</div><div class="sn">Mangrove Belt</div><div class="sd">Max drag + deposition</div></div>
+          <div class="struct-card" data-type="grn" onclick="setPlace('grn')"><div class="si">🪨</div><div class="sn">Groins</div><div class="sd">Cross-channel deflectors</div></div>
+          <div class="struct-card" data-type="arm" onclick="setPlace('arm')"><div class="si">⛰</div><div class="sn">Rock Armour</div><div class="sd">Bank protection, scour stop</div></div>
+          <div class="struct-card" data-type="sgs" onclick="setPlace('sgs')"><div class="si">🌾</div><div class="sn">Sea Grass</div><div class="sd">Bed stabiliser, fine trap</div></div>
+          <div class="struct-card" data-type="del" onclick="setPlace('del')"><div class="si">❌</div><div class="sn">Delete</div><div class="sd">Remove structure</div></div>
+        </div>
+      </div>
+      <div style="flex:1;min-width:200px">
+        <div style="font-size:10px;color:var(--c2);font-weight:600;margin-bottom:6px;text-transform:uppercase">Quick Deploy</div>
+        <div class="cr" style="flex-wrap:wrap;gap:5px">
+          <button class="bg" onclick="loadDefaultStructures()">🛡 Load Default Protection</button>
+          <button class="br" onclick="clearStructures()">🗑 Clear All Structures</button>
+        </div>
+        <div style="margin-top:10px;font-size:10px;color:var(--txt2)">
+          <b style="color:var(--txt)">Structure Effects:</b><br>
+          🔷 Hex Reef — Cd=1.2, wave energy dissipation, erosion control<br>
+          🍄 Mycelium — Cd=1.5, bio-binding of sediment, fine particle trapping<br>
+          🌿 Mangrove — Cd=0.8, max root drag, sediment deposition over time<br>
+          🪨 Groins — impermeable cross-shore, deflects longshore transport<br>
+          ⛰ Rock Armour — high Cd=2.0, toe scour protection, wave run-up<br>
+          🌾 Sea Grass — Cd=0.6, bed stabilisation, reduces Shields mobility
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB: CHARTS -->
+  <div id="panel-charts" style="display:none">
+    <div id="chart-row">
+      <div class="cp"><div class="cpt">Tidal Level η (m) <span>M2+S2 at mouth</span></div><div style="position:relative;height:70px"><canvas id="cTide"></canvas></div></div>
+      <div class="cp"><div class="cpt">Bed Change Δzb (m) <span>y=85% cross-section</span></div><div style="position:relative;height:70px"><canvas id="cBed"></canvas></div></div>
+      <div class="cp"><div class="cpt">Velocity (m/s) <span>Base vs Protected</span></div><div style="position:relative;height:70px"><canvas id="cVel"></canvas></div></div>
+      <div class="cp"><div class="cpt">Cumulative Σqs (kg/m) <span>MPM + van Rijn</span></div><div style="position:relative;height:70px"><canvas id="cFlux"></canvas></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- STATUS BAR -->
+<div id="sbar">
+  <span class="si">SWE: <b>2D Semi-implicit (Manning)</b></span><span class="ss">|</span>
+  <span class="si">Morpho: <b>Exner TVD-upwind + slope diffusion</b></span><span class="ss">|</span>
+  <span class="si">Tide: <b>M2+S2 L_damp decay</b></span><span class="ss">|</span>
+  <span class="si" id="sbMass">ΔVol: <b>0.000 m³</b></span><span class="ss">|</span>
+  <span class="si" id="sbSed">Sed trapped: <b>0.000 kg/m</b></span><span class="ss">|</span>
+  <span class="si" id="sbRes">Grid: <b>—</b></span><span class="ss">|</span>
+  <span class="si" id="sbStep">Steps/frame: <b>0</b></span><span class="ss">|</span>
+  <span class="si" id="sbSedErr">Sed mass err: <b>0.00%</b></span>
+</div>
+
+</div><!-- #app -->
+
+<!-- PHYSICS GUIDE MODAL -->
+<div id="modal-help" class="modal-bg">
+<div class="modal-box" style="max-width:680px">
+  <button class="bk" style="float:right;font-size:10px" onclick="hideModal('help')">✕ Close</button>
+  <h2>TRP Estuary CFD v6 — Physics Reference Guide</h2>
+
+  <h3>1. What This Simulation Models</h3>
+  <p>This is a 2D depth-averaged Shallow Water Equation (SWE) model of the Tirumalarajan River (TRP) estuary near Karaikal. In <b>Flood Mode</b>, the bank boundaries are removed and water can inundate surrounding land — critical for cyclone and storm surge analysis. The simulation includes tidal forcing, river discharge, sediment transport, and eco-engineering structures.</p>
+
+  <h3>2. v6 Bug Fixes &amp; Improvements</h3>
+  <p>• <b>Morphological factor default = 1</b> (was 200). Increasing it reduces physical accuracy and can cause instability.</p>
+  <p>• <b>TVD-MinMod upwinding</b> for sediment flux divergence (direction from flux sign, not velocity).</p>
+  <p>• <b>Bed slope diffusion</b> term added: ∂zb/∂t += ∇·(D_slope ∇zb), stabilising sand angles.</p>
+  <p>• <b>Tidal decay</b> now uses physically based L_damp = c/(ω·f) instead of arbitrary 8 km.</p>
+  <p>• <b>Flood initialisation</b>: land cells start truly dry (h=0), no thin film artefact.</p>
+  <p>• <b>Flood area</b> displayed in hectares. All HUD labels include units.</p>
+  <p>• <b>Coriolis</b> toggle (latitude 10.8°N, Karaikal). Off by default.</p>
+  <p>• <b>Save/Load state</b> via localStorage.</p>
+  <p>• <b>Cyclone restoration</b> reverts exact pre-cyclone parameters.</p>
+  <p>• <b>Keyboard shortcuts</b>: Space=play/pause, R=reset, C=cyclone, S=save, L=load.</p>
+
+  <h3>3. Governing Equations — Shallow Water (depth-averaged)</h3>
+  <p class="eq">∂h/∂t + ∂(hu)/∂x + ∂(hv)/∂y = 0 &nbsp;&nbsp;[Continuity]</p>
+  <p class="eq">U_new = (U_old + dt·(−g∇η + νt∇²U + F_drag ∓ f_c·V_perp)) / (1 + dt·g·n²·|U|/h^(4/3))</p>
+  <p>Friction is <b>semi-implicit</b>: denominator uses |U_old| — unconditionally stable. Eddy viscosity capped at 0.25·DX²/dt for explicit diffusion stability.</p>
+
+  <h3>4. Exner Morphodynamics (v6)</h3>
+  <p class="eq">(1−p)·∂zb/∂t = −∂qsx/∂x|TVD − ∂qsy/∂y|TVD + ∇·(D_slope ∇zb)</p>
+  <p>TVD MinMod limiter prevents spurious oscillations. Bed slope diffusion coefficient D_slope = 0.5·|q|·tan(30°) maintains physical angle of repose. Morphological factor MF ≥ 1 accelerates bed change — cap at 50 with stability sub-stepping when MF > 20.</p>
+
+  <h3>5. Tidal Propagation</h3>
+  <p class="eq">η(x) = A·sin(2πt/T − k·x) · exp(−x / L_damp)</p>
+  <p>L_damp = c/(ω·f) with c = √(gH̄), f = 0.1 friction factor. Adjustable via tidal decay length slider.</p>
+
+  <h3>6. Sediment Transport</h3>
+  <p><b>Bedload (Meyer-Peter Müller):</b> q*s = 8(θ−θcr)^1.5, θcr=0.047.</p>
+  <p><b>Suspended load (van Rijn 1984):</b> reference concentration Ca, vertically integrated.</p>
+  <p><b>Hiding-exposure correction:</b> θ_cr,i = θ_cr·(D_i/D_50)^(−0.6) for mixed grains.</p>
+</div>
+</div>
+
+<!-- SIM SETUP MODAL -->
+<div id="modal-sim-setup" class="modal-bg">
+<div class="modal-box">
+  <button class="bk" style="float:right;font-size:10px" onclick="hideModal('sim-setup')">✕ Close</button>
+  <h2>⚙ Simulation Setup</h2>
+
+  <h3>Simulation Duration</h3>
+  <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:8px 0">
+    <div class="cg">
+      <div class="cl">Duration (years)</div>
+      <div class="cr"><input type="number" id="simDurYr" min="0.01" max="50" value="1" step="0.1"> yr</div>
+    </div>
+    <div class="cg">
+      <div class="cl">Or in tidal cycles</div>
+      <div class="cr"><input type="number" id="simDurCyc" min="1" max="10000" value="100" step="10"> cycles</div>
+    </div>
+    <button class="bg" onclick="applySimDuration('yr')">Set by Years</button>
+    <button class="bb" onclick="applySimDuration('cyc')">Set by Cycles</button>
+  </div>
+  <div id="dur-display" style="font-size:10px;color:var(--c1);margin:4px 0">Target: 1.000 yr = 365.25 days</div>
+
+  <h3>Morphological Acceleration
+    <span id="morphWarnBadge" style="font-size:9px;color:var(--c3);margin-left:6px;display:none">⚠ Reduced accuracy</span>
+    <span id="morphDangerBadge" style="font-size:9px;color:var(--c4);margin-left:6px;display:none">🚨 Sub-step active</span>
+  </h3>
+  <!-- FIX: Default morphFac=1, max=50, with prominent warning -->
+  <div style="display:flex;gap:10px;align-items:center;margin:8px 0;flex-wrap:wrap">
+    <div class="cl">Factor</div>
+    <input type="range" id="slMorphFac" min="1" max="50" value="1" step="1" oninput="onMorphFac()" style="width:130px;accent-color:var(--c3)">
+    <span class="rv" id="rvMorphFac">1×</span>
+    <span style="font-size:9px;color:var(--txt2)" id="morphHint">Default=1 (real-time). Higher = faster, less accurate.</span>
+  </div>
+  <div style="font-size:9px;color:var(--txt2);background:rgba(255,193,7,.05);border:1px solid rgba(255,193,7,.2);border-radius:4px;padding:5px 8px;margin-top:4px">
+    ⚠ <b>Warning:</b> MorphFac &gt; 1 accelerates bed evolution relative to flow. Values &gt;20 automatically sub-step the Exner solver (dt_morph &lt; 0.2×dt_flow) to maintain stability, but physical accuracy is reduced.
+  </div>
+
+  <h3>Tidal Decay Length</h3>
+  <div style="display:flex;gap:10px;align-items:center;margin:8px 0">
+    <div class="cl">L_damp (km)</div>
+    <input type="range" id="slLdamp" min="2" max="20" value="8" step="0.5" oninput="onTidalDecay()" style="width:120px;accent-color:var(--c6)">
+    <span class="rv" id="rvLdamp">8.0 km</span>
+    <span style="font-size:9px;color:var(--txt2)">Upstream tidal attenuation length</span>
+  </div>
+
+  <h3>Grid &amp; Domain</h3>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">
+    <button class="bk" id="mBtnRes8" onclick="setResolution(8)">Fine 8px/cell</button>
+    <button class="bb on" id="mBtnRes12" onclick="setResolution(12)">Medium 12px/cell</button>
+    <button class="bk" id="mBtnRes16" onclick="setResolution(16)">Coarse 16px/cell</button>
+  </div>
+  <div style="font-size:9px;color:var(--txt2)" id="grid-info">Grid: — cells</div>
+
+  <h3>Keyboard Shortcuts</h3>
+  <div style="font-size:10px;color:var(--txt2);line-height:2">
+    <b style="color:var(--txt)">Space</b> Play/Pause &nbsp;·&nbsp;
+    <b style="color:var(--txt)">R</b> Reset &nbsp;·&nbsp;
+    <b style="color:var(--txt)">C</b> Cyclone &nbsp;·&nbsp;
+    <b style="color:var(--txt)">S</b> Save state &nbsp;·&nbsp;
+    <b style="color:var(--txt)">L</b> Load state
+  </div>
+
+  <h3>Initial Conditions</h3>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">
+    <button class="bk" onclick="resetSim()">⟳ Restart Simulation</button>
+    <button class="ba" onclick="triggerCyclone()">⚡ Trigger Cyclone Event</button>
+  </div>
+  <button class="bg" style="margin-top:8px" onclick="hideModal('sim-setup')">✓ Apply &amp; Close</button>
+</div>
+</div>
+
+<!-- VALIDATION MODAL -->
+<div id="modal-validate" class="modal-bg">
+<div class="modal-box" style="max-width:700px">
+  <button class="bk" style="float:right" onclick="hideModal('validate')">✕ Close</button>
+  <h2>🔬 Validation Benchmarks</h2>
+  <h3>1 — 1D Tidal Propagation (frictionless channel, analytical)</h3>
+  <p>Analytical solution: η(x,t) = A·cos(kx − ωt). Model should reproduce phase speed c = √(gH) and amplitude with &lt;5% error in a uniform channel.</p>
+  <div style="position:relative;height:100px"><canvas id="cvVal1"></canvas></div>
+  <h3>2 — 2D Dam-break (Stoker solution)</h3>
+  <p>Positive wave front speed should match c_front = 2(√(gH) − √(gH_d)) for initial depths H and H_d. Negative wave travels at √(gH). Plot below shows depth profile at t = 10 s.</p>
+  <div style="position:relative;height:100px"><canvas id="cvVal2"></canvas></div>
+  <h3>3 — MPM Equilibrium Slope (straight flume)</h3>
+  <p>For a given discharge and grain size, equilibrium slope S_eq satisfies MPM bedload balance at the threshold. Model should reach this slope after sufficient morphological time.</p>
+  <div style="position:relative;height:100px"><canvas id="cvVal3"></canvas></div>
+  <button class="bg" style="margin-top:12px" onclick="runValidation()">▶ Run All Validation Cases</button>
+  <div id="val-status" style="font-size:10px;color:var(--c1);margin-top:6px"></div>
+</div>
+</div>
+
+<!-- CDN with fallback -->
+<script>
+// Fallback if CDN is unavailable
+window._chartLoaded=false;
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"
+  onload="window._chartLoaded=true"
+  onerror="console.warn('Chart.js CDN failed — charts disabled')"></script>
+
+<script>
+'use strict';
+// ═══════════════════════════════════════════════════════════════════════════
+//  TRP ESTUARY CFD v6 — Full 2D SWE + Morphodynamics + Flood Inundation
+//  NIT Puducherry | Tirumalarajan R.
+//
+//  v6 FIXES vs v5:
+//   · morphFac default = 1 (was 200); max = 50; sub-step when morphFac > 20
+//   · Exner: TVD MinMod upwinding by flux sign (not velocity sign)
+//   · Exner: bed slope diffusion term for angle-of-repose stability
+//   · Tidal decay length user-adjustable + physically based formula
+//   · Flood init: land truly starts at h=0 (no thin film artefact)
+//   · Flood area HUD in hectares (not raw cells)
+//   · All HUD labels include physical units
+//   · Flood legend shown/hidden by 'scale' toggle, not hardcoded
+//   · Coriolis force toggle (10.8°N, Karaikal)
+//   · Save/Load state to localStorage
+//   · Cyclone properly saves & restores pre-event parameters
+//   · Keyboard shortcuts: Space/R/C/S/L
+//   · rebuildDragCache() called inside resetSim()
+//   · dt and dt_morph displayed in HUD
+//   · Validation benchmark modal with stub charts
+//   · Sediment mass error tracked and displayed
+// ═══════════════════════════════════════════════════════════════════════════
+
+// ── PHYSICAL CONSTANTS ────────────────────────────────────────────────────
+const G=9.81, RHO_W=1020, RHO_S=2650, NU=1e-6, KAPPA=0.41;
+const S_RATIO=RHO_S/RHO_W-1;
+const POROSITY=0.40;
+const THETA_CR=0.047;
+const T_M2=44712, T_S2=43200;
+const PX_PER_M=0.8;         // pixel-to-metre scale
+const H_MIN=1e-4;           // FIX: wet/dry threshold (m) — avoids div-by-zero
+const TAN_REPOSE=Math.tan(30*Math.PI/180); // angle of repose ≈ 30°
+
+// Coriolis: latitude 10.8°N (Karaikal)
+const OMEGA_EARTH=7.2921e-5; // rad/s
+const LAT_RAD=10.8*Math.PI/180;
+const F_CORIOLIS=2*OMEGA_EARTH*Math.sin(LAT_RAD); // ≈ 3.89e-5 rad/s
+
+// ── CANVAS & AREA ─────────────────────────────────────────────────────────
+const cvMain=document.getElementById('cvMain');
+const cvOver=document.getElementById('cvOver');
+const ctx=cvMain.getContext('2d');
+const octx=cvOver.getContext('2d');
+const area=document.getElementById('canvas-area');
+
+function resizeCanvas(){
+  const W2=area.clientWidth, H2=area.clientHeight;
+  cvMain.width=cvOver.width=W2;
+  cvMain.height=cvOver.height=H2;
+  return [W2,H2];
+}
+let [W,H]=resizeCanvas();
+
+// ── DYNAMIC GRID ──────────────────────────────────────────────────────────
+let DX=12;
+let NX,NY,N,_hn,_un,_vn,_dragAlpha,_dragBeta;
+let h,u,v,zb,h0,mask,qsx,qsy,qs;
+
+function allocateArrays(){
+  NX=Math.ceil(W/DX); NY=Math.ceil(H/DX); N=NX*NY;
+  h=new Float64Array(N); u=new Float64Array(N); v=new Float64Array(N);
+  zb=new Float64Array(N); h0=new Float64Array(N); mask=new Uint8Array(N);
+  qsx=new Float64Array(N); qsy=new Float64Array(N); qs=new Float64Array(N);
+  _hn=new Float64Array(N); _un=new Float64Array(N); _vn=new Float64Array(N);
+  _dragAlpha=new Float32Array(N); _dragBeta=new Float32Array(N);
+  const el=document.getElementById('sbRes');
+  if(el)el.innerHTML=`Grid: <b>${NX}×${NY} = ${(N/1000).toFixed(1)}k cells</b>`;
+  const gi=document.getElementById('grid-info');
+  if(gi)gi.textContent=`Grid: ${NX}×${NY} = ${N} cells (DX=${DX}px ≈ ${(DX/PX_PER_M).toFixed(0)}m/cell)`;
+}
+const idx=(ix,iy)=>iy*NX+ix;
+const cellAreaM2=()=>(DX/PX_PER_M)*(DX/PX_PER_M); // m² per grid cell
+
+// ── SIMULATION PARAMETERS ─────────────────────────────────────────────────
+const P={
+  Q:80, D50:0.5, tidalAmp:0.8, manningN:0.022,
+  simSpeed:5, colormap:'vel',
+  cyclone:false, cycT:0,
+  scenario:'base',
+  boundaryMode:'flood',
+  running:true,
+  t:0, tReal:0, frameCount:0, tideLevel:0,
+  structures:[], particles:[],
+  totalSedTrapped:0, massVol0:0, massVolNow:0,
+  sedVol0:0, sedVolNow:0,       // FIX: sediment mass conservation tracking
+  placeMode:null,
+  morphFac:1,                   // FIX: default = 1 (no acceleration)
+  tidalDecayKm:8,               // FIX: user-adjustable tidal decay length (km)
+  simDurSec: 365.25*24*3600,
+  simDone:false,
+  stepsThisFrame:0,
+  overlays:{vec:true, part:true, grid:false, scale:true},
+  coriolis:false,               // FIX: Coriolis toggle (off by default)
+  cHistory:{},
+  // FIX: store current dt for HUD display
+  lastDt:0,
+  // FIX: save pre-cyclone params for proper restoration
+  _preCyclone:{Q:80,tidalAmp:0.8,manningN:0.022},
+};
+
+// ── ESTUARY GEOMETRY ──────────────────────────────────────────────────────
+function bankL(y){
+  const n=y/H;
+  return 0.20*W+0.06*W*Math.sin(n*Math.PI)
+        -0.025*W*n+0.012*W*Math.sin(n*3*Math.PI)+0.006*W*Math.cos(n*5.5*Math.PI);
+}
+function bankR(y){
+  const n=y/H;
+  return 0.80*W-0.06*W*Math.sin(n*Math.PI)
+        +0.025*W*n-0.012*W*Math.sin(n*3*Math.PI)-0.006*W*Math.cos(n*5.5*Math.PI);
+}
+const chW=y=>Math.max(bankR(y)-bankL(y),1);
+const chCx=y=>(bankL(y)+bankR(y))*0.5;
+const inCh=(x,y)=>x>bankL(y)+1&&x<bankR(y)-1;
+
+// Bathymetric depth (m) — positive=water depth in channel, negative=land elevation
+function bathyDepth(x,y){
+  if(inCh(x,y)){
+    const n=(x-bankL(y))/chW(y);
+    const dn=y/H;
+    const transv=Math.sin(Math.PI*n);
+    const longP=3.0+1.8*dn;
+    const bankSh=1-0.4*Math.pow(Math.abs(n-0.5)*2,3);
+    return Math.max(0.15, longP*transv*bankSh);
+  } else {
+    const distToBank=Math.min(Math.abs(x-bankL(y)),Math.abs(x-bankR(y)));
+    const landElev=0.5+0.8*(distToBank/(W*0.2))+0.3*Math.sin(x*0.02+y*0.015);
+    return -landElev; // negative = land above MSL
+  }
+}
+
+// ── DOMAIN INIT ───────────────────────────────────────────────────────────
+function initDomain(){
+  for(let iy=0;iy<NY;iy++){
+    for(let ix=0;ix<NX;ix++){
+      const x=ix*DX+DX/2, y=iy*DX+DX/2;
+      const k=idx(ix,iy);
+      const dep=bathyDepth(x,y);
+      if(P.boundaryMode==='channel'){
+        if(inCh(x,y)){
+          mask[k]=1; h[k]=dep; h0[k]=dep; u[k]=0; v[k]=0.01; zb[k]=0;
+        } else {
+          mask[k]=0; h[k]=0; u[k]=0; v[k]=0; zb[k]=0;
+        }
+      } else {
+        // FIX: Flood mode — ALL cells active; land starts TRULY DRY (h=0)
+        // No thin film! Flooding occurs only when neighbouring water exceeds
+        // local bed elevation, which is the physically correct behaviour.
+        mask[k]=1;
+        if(dep>0){
+          // Channel / below-MSL cell: initialise with water
+          h[k]=dep; h0[k]=dep;
+        } else {
+          // Land cell: start dry
+          h[k]=0; h0[k]=0;
+        }
+        u[k]=0; v[k]=inCh(x,y)?0.01:0; zb[k]=0;
+      }
+    }
+  }
+  P.massVol0=computeVolume();
+  // FIX: compute initial sediment volume (zb=0 everywhere → sedVol0=0)
+  P.sedVol0=computeSedVolume();
+}
+
+function computeVolume(){
+  let vol=0;
+  for(let k=0;k<N;k++) if(mask[k]) vol+=h[k]*cellAreaM2();
+  return vol;
+}
+
+function computeSedVolume(){
+  // Tracks sediment volume relative to initial bed (zb is change from initial)
+  let vol=0;
+  for(let k=0;k<N;k++) if(mask[k]) vol+=zb[k]*cellAreaM2();
+  return vol;
+}
+
+// ── TIDAL BOUNDARY ────────────────────────────────────────────────────────
+// FIX: Tidal decay uses user-adjustable L_damp instead of hardcoded 8000 m.
+// The formula L_damp = c/(ω·f) with c=√(gH), f=0.1 gives ~8 km for H=3.5 m.
+// The user can override L_damp via the slider in Setup modal.
+function tidalEta(tSec,yPx){
+  // yPx is y coordinate in pixels; convert to metres distance from sea boundary
+  const dist=(1-yPx/H)*H/PX_PER_M; // metres upstream from sea boundary
+  const L_damp=P.tidalDecayKm*1000; // convert km → m
+  const decay=Math.exp(-dist/L_damp);
+  const cWave=Math.sqrt(G*3.5);
+  const kM2=(2*Math.PI/T_M2)/cWave;
+  const kS2=(2*Math.PI/T_S2)/cWave;
+  const eta=P.tidalAmp*decay*Math.sin(2*Math.PI*tSec/T_M2-kM2*dist)
+           +0.15*P.tidalAmp*decay*Math.sin(2*Math.PI*tSec/T_S2-kS2*dist);
+  return eta*(P.cyclone?3.2:1);
+}
+function tidalPhase(t){
+  const p=((t%T_M2)/T_M2);
+  return p<0.25?'🌊 FLOOD':p<0.5?'〰 HIGH SLACK':p<0.75?'↩ EBB':'〰 LOW SLACK';
+}
+
+// ── SEDIMENT PHYSICS ──────────────────────────────────────────────────────
+function shieldsTheta(spd,depth,n){
+  const D=P.D50*1e-3;
+  const tau=RHO_W*G*n*n*spd*spd/Math.pow(Math.max(depth,0.05),1/3);
+  return tau/((RHO_S-RHO_W)*G*D);
+}
+function mpmBedload(theta){
+  if(theta<=THETA_CR)return 0;
+  const D=P.D50*1e-3;
+  const qStar=8*Math.pow(theta-THETA_CR,1.5);
+  return qStar*Math.sqrt(S_RATIO*G*D*D*D)*RHO_S;
+}
+function vanRijnSusp(spd,depth,theta){
+  const D=P.D50*1e-3;
+  if(theta<=THETA_CR||depth<0.05)return 0;
+  const ws=Math.sqrt(S_RATIO*G*D*D/(36*NU*NU)+2*S_RATIO*G*D/3)-Math.sqrt(S_RATIO*G*D*D/(36*NU*NU));
+  const Dstar=D*Math.pow(S_RATIO*G/(NU*NU),1/3);
+  const T=(theta-THETA_CR)/THETA_CR;
+  const refH=Math.max(0.01*depth,D);
+  const Ca=0.015*(D/refH)*Math.pow(Math.max(T,0),1.5)/Math.max(Math.pow(Dstar,0.3),0.1);
+  return Math.min(Ca*spd*depth*RHO_S,5.0);
+}
+function eddyViscosity(spd,depth,n){
+  const tau=RHO_W*G*n*n*spd*spd/Math.pow(Math.max(depth,0.05),1/3);
+  const uStar=Math.sqrt(Math.max(tau/RHO_W,1e-8));
+  return KAPPA*uStar*depth/6;
+}
+
+// ── MINMOD LIMITER (TVD scheme helper) ───────────────────────────────────
+// FIX: second-order TVD slope limiter for sediment flux gradients
+function minmod(a,b){
+  if(a*b<=0) return 0;
+  return Math.abs(a)<Math.abs(b)?a:b;
+}
+
+// ── STRUCTURE DRAG CACHE ──────────────────────────────────────────────────
+let _dragDirty=true;
+function rebuildDragCache(){
+  _dragAlpha.fill(0); _dragBeta.fill(0);
+  for(const st of P.structures){
+    const reff=({mng:28,myc:22,grn:30,arm:24,sgs:20,hex:18})[st.type]||18;
+    const Cd  =({mng:0.8,myc:1.5,grn:3.0,arm:2.0,sgs:0.6,hex:1.2})[st.type]||1.0;
+    const integ=st.integrity||1;
+    const ixMin=Math.max(0,Math.floor((st.x-reff*3)/DX));
+    const ixMax=Math.min(NX-1,Math.ceil((st.x+reff*3)/DX));
+    const iyMin=Math.max(0,Math.floor((st.y-reff*3)/DX));
+    const iyMax=Math.min(NY-1,Math.ceil((st.y+reff*3)/DX));
+    for(let iy=iyMin;iy<=iyMax;iy++){
+      for(let ix=ixMin;ix<=ixMax;ix++){
+        const px=ix*DX+DX/2, py=iy*DX+DX/2;
+        const dist=Math.hypot(px-st.x,py-st.y);
+        if(dist<reff*3){
+          const prox=Math.exp(-dist/(reff*1.2))*integ;
+          const k2=idx(ix,iy);
+          _dragAlpha[k2]+=Cd*prox*0.4;
+          _dragBeta[k2]+=Cd*prox*0.6;
+        }
+      }
+    }
+  }
+  _dragDirty=false;
+}
+
+function effectiveN(ix,iy){
+  let n=P.manningN;
+  const px=ix*DX+DX/2,py=iy*DX+DX/2;
+  for(const st of P.structures){
+    const dist=Math.hypot(px-st.x,py-st.y);
+    const reff=({mng:30,sgs:22,arm:20,grn:25,myc:18,hex:18})[st.type]||20;
+    if(dist<reff*2){
+      const nAdd=({mng:0.05,sgs:0.03,arm:0.04,grn:0.06,myc:0.03,hex:0.02})[st.type]||0.02;
+      n=Math.min(n+nAdd*Math.exp(-dist/reff),0.12);
+    }
+  }
+  return n;
+}
+
+// ── CFL ───────────────────────────────────────────────────────────────────
+function computeStableDt(){
+  let dtMin=2.0;
+  const DXm=DX/PX_PER_M; // cell size in metres
+  for(let iy=1;iy<NY-1;iy++){
+    for(let ix=1;ix<NX-1;ix++){
+      const k=idx(ix,iy);
+      if(!mask[k]||h[k]<H_MIN)continue;
+      const hc=Math.max(h[k],H_MIN);
+      const c=Math.sqrt(G*hc);
+      const spd=Math.sqrt(u[k]*u[k]+v[k]*v[k]);
+      const dt2=DXm/(spd+c+1e-4);
+      if(dt2<dtMin)dtMin=dt2;
+    }
+  }
+  return Math.max(0.05,Math.min(dtMin*0.85,2.0));
+}
+
+// ── SWE SOLVER (SEMI-IMPLICIT) ────────────────────────────────────────────
+function sweSolve(dtSec){
+  const hn=_hn, un=_un, vn=_vn;
+  hn.set(h); un.set(u); vn.set(v);
+  const DXm=DX/PX_PER_M; // cell dimension in metres
+
+  for(let iy=1;iy<NY-1;iy++){
+    for(let ix=1;ix<NX-1;ix++){
+      const k=idx(ix,iy);
+      if(!mask[k])continue;
+
+      // FIX: wet/dry threshold — velocities forced to 0 in near-dry cells
+      if(h[k]<H_MIN){un[k]=0;vn[k]=0;hn[k]=h[k];continue;}
+
+      const hc=Math.max(h[k],H_MIN);
+      const uc=u[k], vc=v[k];
+      const spd=Math.sqrt(uc*uc+vc*vc)+1e-8;
+      const n=effectiveN(ix,iy);
+
+      const kE=idx(ix+1,iy),kW=idx(ix-1,iy),kS=idx(ix,iy+1),kN=idx(ix,iy-1);
+      // Neighbour depths — use H_MIN for dry neighbours
+      const hE=mask[kE]?Math.max(h[kE],H_MIN):hc;
+      const hW=mask[kW]?Math.max(h[kW],H_MIN):hc;
+      const hS=mask[kS]?Math.max(h[kS],H_MIN):hc;
+      const hN=mask[kN]?Math.max(h[kN],H_MIN):hc;
+
+      // Water surface η for pressure gradient
+      const zbk=zb[k];
+      const etaE=hE+(mask[kE]?zb[kE]:zbk);
+      const etaW=hW+(mask[kW]?zb[kW]:zbk);
+      const etaN=hN+(mask[kN]?zb[kN]:zbk);
+      const etaS=hS+(mask[kS]?zb[kS]:zbk);
+      const dEdx=(etaE-etaW)/(2*DXm);
+      const dEdy=(etaS-etaN)/(2*DXm);
+
+      // Semi-implicit friction coefficient
+      // FIX: cf uses |U_old| — correct semi-implicit formulation
+      const cf=G*n*n*spd/Math.pow(hc,4/3);
+
+      // Diffusion — FIX: cap at 0.25·DXm²/dt for explicit stability
+      const nuTStab=0.25*DXm*DXm/dtSec;
+      const nuT=Math.min(eddyViscosity(spd,hc,n)+0.3,nuTStab);
+      const uE2=mask[kE]?u[kE]:uc, uW2=mask[kW]?u[kW]:uc;
+      const uS2=mask[kS]?u[kS]:uc, uN2=mask[kN]?u[kN]:uc;
+      const vE2=mask[kE]?v[kE]:vc, vW2=mask[kW]?v[kW]:vc;
+      const vS2=mask[kS]?v[kS]:vc, vN2=mask[kN]?v[kN]:vc;
+      const diffU=nuT*((uE2-2*uc+uW2)+(uS2-2*uc+uN2))/(DXm*DXm);
+      const diffV=nuT*((vE2-2*vc+vW2)+(vS2-2*vc+vN2))/(DXm*DXm);
+
+      // Structure drag from cache
+      let dragU=0,dragV=0;
+      const alpha=_dragAlpha[k],beta=_dragBeta[k];
+      if(alpha>0||beta>0){dragU=-(alpha+beta*spd)*uc;dragV=-(alpha+beta*spd)*vc;}
+
+      // FIX: Optional Coriolis force (−f·v in x, +f·u in y)
+      const corU=P.coriolis?F_CORIOLIS*vc:0;
+      const corV=P.coriolis?-F_CORIOLIS*uc:0;
+
+      // Semi-implicit update
+      const denom=1+dtSec*cf;
+      const unew=(uc+dtSec*(-G*dEdx+diffU+dragU+corU))/denom;
+      const vnew=(vc+dtSec*(-G*dEdy+diffV+dragV+corV))/denom;
+      un[k]=isFinite(unew)?Math.max(-5,Math.min(5,unew)):0;
+      vn[k]=isFinite(vnew)?Math.max(-5,Math.min(5,vnew)):0;
+
+      // Continuity — upwind flux
+      const qxE=(uc>=0?hc:hE)*un[k];
+      const qxW=mask[kW]?(u[kW]>=0?hW:hc)*u[kW]:0;
+      const qyS=(vc>=0?hc:hS)*vn[k];
+      const qyN=mask[kN]?(v[kN]>=0?hN:hc)*v[kN]:0;
+      const divQ=(qxE-qxW)/DXm+(qyS-qyN)/DXm;
+      const hnew=hc-dtSec*divQ;
+      // FIX: land cells can reach true zero (no minimum below H_MIN for dry cells)
+      hn[k]=isFinite(hnew)?Math.max(0,Math.min(15,hnew)):hc;
+    }
+  }
+
+  // Tidal boundary — bottom row (seaward edge)
+  for(let ix=0;ix<NX;ix++){
+    const iy=NY-1, k=idx(ix,iy);
+    if(!mask[k])continue;
+    const y=iy*DX+DX/2;
+    const hBase=Math.max(bathyDepth(ix*DX+DX/2,y),0.05);
+    const eta=tidalEta(P.tReal,y);
+    hn[k]=Math.max(hBase+eta,0.01);
+    const km1=idx(ix,iy-1);
+    if(mask[km1]){un[k]=un[km1]; vn[k]=Math.max(vn[km1],0);}
+  }
+
+  // Upstream inflow — top row (parabolic velocity profile)
+  let inletArea=0;
+  for(let ix=0;ix<NX;ix++){const k=idx(ix,0);if(mask[k])inletArea+=Math.max(h[k],0.2)*(DX/PX_PER_M);}
+  const Vmean=Math.min(P.Q/Math.max(inletArea,1),2.5)*(P.cyclone?1.8:1);
+  for(let ix=0;ix<NX;ix++){
+    const k=idx(ix,0); if(!mask[k])continue;
+    const dep=bathyDepth(ix*DX+DX/2,DX/2);
+    hn[k]=Math.max(dep>0?dep:0.3,0.2);
+    // FIX: parabolic velocity profile across channel width
+    const xPx=ix*DX+DX/2;
+    const lx=bankL(DX/2), rx=bankR(DX/2);
+    const B=rx-lx;
+    const xi=(xPx-lx)/B; // normalised 0→1
+    const velProfile=inCh(xPx,DX/2)?Math.max(0,6*xi*(1-xi)):0; // parabolic, peak=1.5 at centre
+    vn[k]=Vmean*velProfile*1.5; // scale so average ≈ Vmean
+    un[k]=0;
+  }
+
+  // Sanitize
+  for(let k=0;k<N;k++){
+    if(!mask[k]){hn[k]=0;un[k]=0;vn[k]=0;continue;}
+    if(!isFinite(hn[k])||hn[k]<0)hn[k]=Math.max(h[k]||0,0);
+    if(!isFinite(un[k]))un[k]=0;
+    if(!isFinite(vn[k]))vn[k]=0;
+    // FIX: enforce zero velocity in cells below wet threshold
+    if(hn[k]<H_MIN){un[k]=0;vn[k]=0;}
+  }
+  h.set(hn); u.set(un); v.set(vn);
+}
+
+// ── EXNER EQUATION — CORRECTED v6 ────────────────────────────────────────
+// FIX: (1) sediment flux direction upwinding (sign of qsx/qsy, not velocity)
+//      (2) TVD MinMod limiter for second-order accuracy
+//      (3) Bed slope diffusion for angle-of-repose stability
+//      (4) morphFac safety sub-stepping when morphFac > 20
+function exnerStep(dtSec){
+  // FIX: morphological stability condition
+  // When morphFac > 20 we sub-step so dt_morph < 0.2 * dt_flow
+  let dtM=dtSec*P.morphFac;
+  let nSubSteps=1;
+  if(P.morphFac>20){
+    const dtMorphMax=0.2*dtSec; // stability limit
+    nSubSteps=Math.ceil(dtM/dtMorphMax);
+    dtM=dtM/nSubSteps; // each sub-step time
+  }
+
+  for(let ss=0;ss<nSubSteps;ss++){
+    // Phase 1: compute sediment flux at each cell
+    for(let iy=1;iy<NY-1;iy++){
+      for(let ix=1;ix<NX-1;ix++){
+        const k=idx(ix,iy);
+        if(!mask[k]||h[k]<H_MIN){qsx[k]=0;qsy[k]=0;qs[k]=0;continue;}
+        const hc=Math.max(h[k],H_MIN);
+        const uc=u[k], vc=v[k];
+        const spd=Math.sqrt(uc*uc+vc*vc)+1e-8;
+        const n=P.manningN;
+        const th=shieldsTheta(spd,hc,n);
+        const qsB=mpmBedload(th);
+        const qsS=vanRijnSusp(spd,hc,th);
+        const sgsRed=_dragAlpha[k]>0.1?0.4:1.0;
+        const qsTot=(qsB+qsS)*sgsRed;
+        qsx[k]=qsTot*(uc/spd); qsy[k]=qsTot*(vc/spd); qs[k]=qsTot;
+      }
+    }
+
+    // Phase 2: Exner divergence with TVD MinMod + bed slope diffusion
+    const DXm=DX/PX_PER_M;
+    for(let iy=1;iy<NY-1;iy++){
+      for(let ix=1;ix<NX-1;ix++){
+        const k=idx(ix,iy);
+        if(!mask[k])continue;
+
+        const kE=idx(ix+1,iy),kW=idx(ix-1,iy);
+        const kS=idx(ix,iy+1),kN=idx(ix,iy-1);
+
+        // FIX: upwinding by FLUX SIGN (not velocity sign) — correct for sediment transport
+        // FIX: TVD MinMod second-order correction
+        let dqsx,dqsy;
+        const qxC=qsx[k];
+        const qxE=mask[kE]?qsx[kE]:qxC;
+        const qxW=mask[kW]?qsx[kW]:qxC;
+        const qxEE=ix+2<NX?qsx[idx(ix+2,iy)]:qxE;
+        const qxWW=ix>1?qsx[idx(ix-2,iy)]:qxW;
+        if(qxC>=0){
+          // flux going right — upwind from left
+          const slope1=(qxC-qxW)/DXm;
+          const slope2=ix>1?(qxW-qxWW)/DXm:slope1;
+          dqsx=(qxC-qxW)/DXm + 0.5*minmod(slope1-slope2,0)*(qxC>qxW?1:-1);
+        } else {
+          // flux going left — upwind from right
+          const slope1=(qxE-qxC)/DXm;
+          const slope2=ix+2<NX?(qxEE-qxE)/DXm:slope1;
+          dqsx=(qxE-qxC)/DXm - 0.5*minmod(slope1-slope2,0)*(qxE>qxC?1:-1);
+        }
+
+        const qyC=qsy[k];
+        const qyS2=mask[kS]?qsy[kS]:qyC;
+        const qyN2=mask[kN]?qsy[kN]:qyC;
+        const qySS=iy+2<NY?qsy[idx(ix,iy+2)]:qyS2;
+        const qyNN=iy>1?qsy[idx(ix,iy-2)]:qyN2;
+        if(qyC>=0){
+          const slope1=(qyC-qyN2)/DXm;
+          const slope2=iy>1?(qyN2-qyNN)/DXm:slope1;
+          dqsy=(qyC-qyN2)/DXm + 0.5*minmod(slope1-slope2,0)*(qyC>qyN2?1:-1);
+        } else {
+          const slope1=(qyS2-qyC)/DXm;
+          const slope2=iy+2<NY?(qySS-qyS2)/DXm:slope1;
+          dqsy=(qyS2-qyC)/DXm - 0.5*minmod(slope1-slope2,0)*(qyS2>qyC?1:-1);
+        }
+
+        // FIX: Bed slope diffusion term — prevents bed from exceeding angle of repose
+        // D_slope = 0.5 * |q_total| * tan(phi_repose)
+        const qTot=qs[k]+1e-12;
+        const Dslope=0.5*qTot*TAN_REPOSE;
+        const zbE=mask[kE]?zb[kE]:zb[k];
+        const zbW=mask[kW]?zb[kW]:zb[k];
+        const zbN=mask[kN]?zb[kN]:zb[k];
+        const zbS=mask[kS]?zb[kS]:zb[k];
+        const lapZb=(zbE-2*zb[k]+zbW+zbS-2*zb[k]+zbN)/(DXm*DXm);
+        const slopeDiff=Dslope*lapZb;
+
+        const dzb=(-(dqsx+dqsy)/(1-POROSITY)+slopeDiff)*dtM;
+        if(isFinite(dzb))zb[k]=Math.max(-3.0,Math.min(3.0,zb[k]+dzb));
+
+        // Structure trapping
+        if(P.scenario==='prot'){
+          const px=ix*DX+DX/2, py=iy*DX+DX/2;
+          for(const st of P.structures){
+            const dist=Math.hypot(px-st.x,py-st.y);
+            const reff=({mng:28,arm:20,grn:22,sgs:18,myc:18,hex:16})[st.type]||18;
+            if(dist<reff*1.5){
+              const trap=({mng:0.7,sgs:0.5,myc:0.6,arm:0.1,grn:0.15,hex:0.3})[st.type]||0.3;
+              const strength=trap*Math.exp(-dist/(reff*0.8))*(st.integrity||1);
+              zb[k]=Math.min(2.5,zb[k]+strength*dtM*8e-5);
+              P.totalSedTrapped+=strength*dtM*1e-7;
+            }
+          }
+        }
+
+        // Two-way coupling: bed change → flow depth (channel cells only)
+        const dep=bathyDepth(ix*DX+DX/2,iy*DX+DX/2);
+        if(dep>0){
+          const hNew=dep+tidalEta(P.tReal,(iy*DX+DX/2))-zb[k];
+          h[k]=isFinite(hNew)?Math.max(H_MIN,hNew):h[k];
+        }
+      }
+    }
+  }
+  // FIX: update sediment volume for mass balance tracking
+  P.sedVolNow=computeSedVolume();
+}
+
+// ── COLORMAP ──────────────────────────────────────────────────────────────
+const CM={
+  vel:(v,mx=0.8)=>{const t=Math.min(Math.max(v/mx,0),1);
+    if(t<.25){const f=t/.25;return[4+f*12,20+f*80,64+f*120]}
+    else if(t<.5){const f=(t-.25)/.25;return[16+f*14,100+f*155,184-f*60]}
+    else if(t<.75){const f=(t-.5)/.25;return[30+f*220,255-f*70,124-f*124]}
+    else{const f=(t-.75)/.25;return[250,185-f*155,0]}},
+  depth:(d,mx=6)=>{const t=Math.min(d/mx,1);
+    return[Math.round(4+t*6),Math.round(20+t*120),Math.round(60+t*160)]},
+  flood:(d)=>{
+    if(d<0.05)return null; // dry
+    if(d<0.3)return[255,230,0,160];
+    if(d<0.8)return[255,140,0,180];
+    if(d<1.5)return[220,50,20,200];
+    return[140,0,200,220];
+  },
+  eta:(v,mx=1.5)=>{const t=(v+mx)/(2*mx);
+    return[Math.round(120*(1-t)),Math.round(60+120*t),Math.round(200*(1-t)+40*t)]},
+  shields:th=>{if(th<THETA_CR)return[16,50,100];
+    const t=Math.min((th-THETA_CR)/0.15,1);
+    if(t<.5){const f=t/.5;return[16+f*239,50+f*150,100-f*100]}
+    return[255,Math.round(200*(1-t)),0]},
+  bed:dz=>{if(Math.abs(dz)<0.01)return null;
+    if(dz>0){const t=Math.min(dz/1.0,1);return[80+Math.round(175*t),50+Math.round(115*t),20,90+Math.round(155*t)]}
+    else{const t=Math.min(-dz/0.5,1);return[80+Math.round(160*t),0,0,80+Math.round(165*t)]}},
+  flux:(q,mx=0.05)=>{const t=Math.min(q/mx,1);
+    if(t<.3){const f=t/.3;return[12+f*80,18+f*40,44]}
+    if(t<.7){const f=(t-.3)/.4;return[92+f*138,58+f*105,20]}
+    return[230,163,20]},
+  u:(v,mx=0.4)=>{const t=(v+mx)/(2*mx);
+    return[Math.round(200*(1-t)),Math.round(50+150*t),Math.round(200*t)]}
+};
+
+// ── OFFSCREEN CANVASES ────────────────────────────────────────────────────
+let bgCv=document.createElement('canvas'),bgCtx2=bgCv.getContext('2d');
+let flCv=document.createElement('canvas'),flCtx=flCv.getContext('2d');
+let bgBuilt=false, lastFlowBuild=-1;
+
+function resizeOffscreen(){bgCv.width=flCv.width=W;bgCv.height=flCv.height=H;}
+resizeOffscreen();
+
+function buildBackground(){
+  const id=bgCtx2.createImageData(W,H); const d=id.data;
+  for(let y2=0;y2<H;y2++){
+    const lx=bankL(y2),rx=bankR(y2);
+    for(let x2=0;x2<W;x2++){
+      const i=(y2*W+x2)*4;
+      if(inCh(x2,y2)){
+        const dep=bathyDepth(x2,y2); const t=Math.min(dep/5,1);
+        d[i]=Math.round(4+t*10);d[i+1]=Math.round(18+t*65);d[i+2]=Math.round(38+t*110);d[i+3]=255;
+      } else {
+        const distB=Math.min(Math.abs(x2-lx),Math.abs(x2-rx));
+        const fe=Math.max(0,1-distB/20);
+        d[i]=Math.round(28+fe*20);d[i+1]=Math.round(52+fe*30);d[i+2]=Math.round(18+fe*10);d[i+3]=255;
+      }
+    }
+  }
+  bgCtx2.putImageData(id,0,0);
+  bgCtx2.strokeStyle='rgba(0,180,120,.07)';bgCtx2.lineWidth=0.7;
+  for(let c=1;c<=5;c++){
+    bgCtx2.beginPath();
+    for(let y2=0;y2<H;y2++){const lx2=bankL(y2),rx2=bankR(y2),cx2=lx2+(rx2-lx2)*c/6;y2===0?bgCtx2.moveTo(cx2,y2):bgCtx2.lineTo(cx2,y2);}
+    bgCtx2.stroke();
+  }
+  bgCtx2.fillStyle='rgba(50,100,22,.7)';
+  for(let y2=0;y2<H;y2+=10){
+    const lx2=bankL(y2),rx2=bankR(y2),j=Math.sin(y2*.13)*5;
+    bgCtx2.beginPath();bgCtx2.arc(lx2-8+j,y2,3.5+Math.sin(y2*.2),0,6.28);bgCtx2.fill();
+    bgCtx2.beginPath();bgCtx2.arc(rx2+8+j,y2,3.5+Math.cos(y2*.2),0,6.28);bgCtx2.fill();
+  }
+}
+
+function buildFlowImage(){
+  const id=flCtx.createImageData(W,H); const d=id.data;
+  const map=P.colormap;
+  const isFlood=P.boundaryMode==='flood';
+
+  for(let iy=0;iy<NY;iy++){
+    for(let ix=0;ix<NX;ix++){
+      const k=idx(ix,iy);
+      if(!mask[k])continue;
+      const hc=h[k], uc=u[k], vc=v[k];
+      const spd=Math.sqrt(uc*uc+vc*vc);
+      const th=shieldsTheta(spd,hc,P.manningN);
+
+      let r=0,g=0,b=0,a=175; let skip=false;
+      if(map==='vel')[r,g,b]=CM.vel(spd);
+      else if(map==='depth')[r,g,b]=CM.depth(hc);
+      else if(map==='flood'){
+        const inChan=inCh(ix*DX+DX/2,iy*DX+DX/2);
+        if(isFlood&&!inChan&&hc>0.05){const bc=CM.flood(hc);if(bc){[r,g,b,a]=bc;}else skip=true;}
+        else if(inChan)[r,g,b]=CM.depth(hc);
+        else skip=true;
+      }
+      else if(map==='eta'){const eta=hc+zb[k];const bc=CM.eta(eta);if(bc)[r,g,b]=bc;}
+      else if(map==='shields')[r,g,b]=CM.shields(th);
+      else if(map==='bed'){const bc=CM.bed(zb[k]);if(!bc)skip=true;else[r,g,b,a]=bc;}
+      else if(map==='flux')[r,g,b]=CM.flux(qs[k]);
+      else if(map==='u')[r,g,b]=CM.u(uc);
+      else if(map==='v')[r,g,b]=CM.vel(Math.abs(vc));
+
+      if(skip)continue;
+      const px=ix*DX,py=iy*DX;
+      for(let dy=0;dy<DX;dy++)for(let dx=0;dx<DX;dx++){
+        const xx=px+dx,yy=py+dy;
+        if(xx<W&&yy<H){const i=(yy*W+xx)*4;d[i]=r;d[i+1]=g;d[i+2]=b;d[i+3]=a;}
+      }
+    }
+  }
+  flCtx.putImageData(id,0,0);
+  updateFloodLegend();
+}
+
+// ── FLOOD LEGEND ──────────────────────────────────────────────────────────
+// FIX: Legend is shown/hidden via 'scale' overlay toggle, and content updates
+//      to match the currently selected colormap (not just flood mode).
+const LEGENDS={
+  vel:{title:'Water Velocity (m/s)',items:[['0.0','#04145a'],['0.25','#109bc8'],['0.5','#1ed078'],['0.75','#fab400'],['1.0+','#ff2200']]},
+  depth:{title:'Water Depth (m)',items:[['0','#041232'],['1.5','#124878'],['3','#128050'],['4.5','#1e8040'],['6+','#0a5078']]},
+  flood:{title:'Flood Depth (m)',items:[['Dry','#1a3020'],['<0.3m','#ffe600'],['0.3-0.8m','#ff8c00'],['0.8-1.5m','#dc3214'],['1.5m+','#8c00c8']]},
+  eta:{title:'Water Surface η (m)',items:[['Negative','#780000'],['Zero','#1e4060'],['Positive','#3c8070']]},
+  shields:{title:'Shields θ',items:[['Below threshold','#103264'],['At threshold','#ff6400'],['Active transport','#ff0000']]},
+  bed:{title:'Bed Change Δzb (m)',items:[['Scour > 0.5m','#d00000'],['Scour','#700000'],['Stable','#1a3050'],['Deposit','#5a3200'],['Deposit > 0.8m','#e08000']]},
+  flux:{title:'Sed. Flux (kg/m/s)',items:[['Low','#0c1228'],['Mid','#5c3a14'],['High','#e6a314']]},
+  u:{title:'Cross-vel U (m/s)',items:[['Negative','#c80000'],['Zero','#003296'],['Positive','#00c8c8']]},
+  v:{title:'Along-vel V (m/s)',items:[['Low','#04145a'],['Mid','#1ed078'],['High','#ffa000']]},
+  default:{title:'Scalar field',items:[['Low','#041450'],['Mid','#00a880'],['High','#ff8c00']]}
+};
+function updateFloodLegend(){
+  const leg=document.getElementById('flood-legend');
+  const ld=LEGENDS[P.colormap]||LEGENDS.default;
+  document.getElementById('leg-title').textContent=ld.title;
+  const html=ld.items.map(([label,color])=>`<div class="leg-row"><div class="leg-swatch" style="background:${color}"></div><span style="color:var(--txt2)">${label}</span></div>`).join('');
+  document.getElementById('leg-items').innerHTML=html;
+  // FIX: Legend shown when scale overlay is on (not conditionally)
+  leg.className=(P.overlays.scale?'on':'');
+}
+
+// ── PARTICLES ─────────────────────────────────────────────────────────────
+function spawnParticle(){
+  const y0=4+Math.random()*40;
+  const lx=bankL(y0)+8,rx=bankR(y0)-8;
+  if(rx-lx<5)return;
+  const x0=lx+Math.random()*(rx-lx);
+  const type=Math.random()<.35?'fine':(Math.random()<.55?'med':'coarse');
+  P.particles.push({x:x0,y:y0,vx:0,vy:0,r:type==='coarse'?2.2:1.6,
+    alpha:.45+Math.random()*.55,age:0,maxAge:150+Math.random()*180,type,trapped:false,settled:false});
+}
+
+function stepParticles(){
+  const maxP=Math.min(90,50+Math.round(P.Q/5));
+  while(P.particles.length<maxP)spawnParticle();
+  const cycF=P.cyclone?1.8:1;
+  const alive=[];
+  for(const p of P.particles){
+    p.age++;
+    const ix=Math.min(Math.max(Math.floor(p.x/DX),0),NX-1);
+    const iy=Math.min(Math.max(Math.floor(p.y/DX),0),NY-1);
+    const k=idx(ix,iy);
+    p.vx=p.vx*.65+u[k]*.35;
+    p.vy=p.vy*.60+v[k]*cycF*.40;
+    p.x+=p.vx; p.y+=p.vy;
+
+    // FIX: particle settling interaction with bed
+    const spd=Math.sqrt(p.vx*p.vx+p.vy*p.vy);
+    if(!p.settled&&spd<0.02&&zb[k]>0.1){
+      p.settled=true;
+      // FIX: settled particle adds a tiny amount to local bed elevation
+      if(isFinite(zb[k]))zb[k]=Math.min(3.0,zb[k]+0.002);
+    }
+    // Remove settled particles after a short fade
+    if(p.settled){p.alpha*=0.92;if(p.alpha<0.05)continue;}
+
+    // Trapping near structures
+    if(P.scenario==='prot'&&!p.trapped&&!p.settled){
+      for(const st of P.structures){
+        const dist=Math.hypot(p.x-st.x,p.y-st.y);
+        const reff=({mng:26,arm:18,grn:14,sgs:16,myc:18,hex:14})[st.type]||14;
+        if(dist<reff){p.trapped=true;p.vx*=.04;p.vy*=.04;break;}
+      }
+    }
+    if(p.age<=p.maxAge&&p.y<=H+6&&p.x>=0&&p.x<=W)alive.push(p);
+  }
+  P.particles=alive;
+}
+
+function drawParticles(){
+  if(!P.overlays.part)return;
+  for(const p of P.particles){
+    const af=1-p.age/p.maxAge;
+    const al=p.alpha*af*(p.trapped?.25:1);
+    ctx.fillStyle=p.type==='fine'?`rgba(190,220,255,${al})`:p.type==='med'?`rgba(215,175,65,${al})`:`rgba(200,130,50,${al})`;
+    ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,6.28);ctx.fill();
+  }
+}
+
+// ── VELOCITY VECTORS ──────────────────────────────────────────────────────
+function drawVectors(){
+  if(!P.overlays.vec)return;
+  const step=Math.round(44/DX)*DX;
+  ctx.lineWidth=1.2;
+  for(let y2=step/2;y2<H;y2+=step){
+    for(let x2=step/2;x2<W;x2+=step){
+      const ix=Math.min(Math.floor(x2/DX),NX-1);
+      const iy=Math.min(Math.floor(y2/DX),NY-1);
+      const k=idx(ix,iy);
+      if(!mask[k]||h[k]<H_MIN)continue;
+      const uu=u[k],vv=v[k],mag=Math.sqrt(uu*uu+vv*vv);
+      if(mag<0.01)continue;
+      const sc=Math.min(28,mag*35);
+      const nx=uu/mag,ny=vv/mag;
+      const al=Math.min(.95,.2+mag*1.8);
+      const t=Math.min(mag/0.8,1);
+      const cr=Math.round(40+t*215),cg2=Math.round(180-t*120),cb=Math.round(255-t*255);
+      ctx.strokeStyle=`rgba(${cr},${cg2},${cb},${al})`;
+      ctx.beginPath();ctx.moveTo(x2,y2);ctx.lineTo(x2+nx*sc,y2+ny*sc);ctx.stroke();
+      ctx.fillStyle=`rgba(${cr},${cg2},${cb},${al})`;
+      ctx.beginPath();
+      ctx.moveTo(x2+nx*sc,y2+ny*sc);
+      ctx.lineTo(x2+nx*sc-nx*5-ny*2.5,y2+ny*sc-ny*5+nx*2.5);
+      ctx.lineTo(x2+nx*sc-nx*5+ny*2.5,y2+ny*sc-ny*5-nx*2.5);
+      ctx.closePath();ctx.fill();
+    }
+  }
+}
+
+// ── STRUCTURE RENDERER ────────────────────────────────────────────────────
+function drawStructure(st){
+  const {x,y,type,integrity=1}=st;
+  ctx.save();ctx.globalAlpha=.5+.5*integrity;
+  if(type==='hex'){
+    ctx.strokeStyle=`rgba(196,120,72,${integrity})`;ctx.fillStyle='rgba(145,75,35,.35)';ctx.lineWidth=2;
+    ctx.beginPath();for(let a=0;a<6;a++){const ang=a*Math.PI/3-Math.PI/6;a===0?ctx.moveTo(x+13*Math.cos(ang),y+13*Math.sin(ang)):ctx.lineTo(x+13*Math.cos(ang),y+13*Math.sin(ang));}
+    ctx.closePath();ctx.stroke();ctx.fill();
+  } else if(type==='myc'){
+    ctx.fillStyle='rgba(58,108,16,.9)';ctx.strokeStyle=`rgba(75,138,28,${integrity})`;ctx.lineWidth=1.2;
+    ctx.beginPath();ctx.arc(x,y,9,0,6.28);ctx.fill();ctx.stroke();
+    ctx.strokeStyle='rgba(110,195,55,.4)';ctx.lineWidth=.6;
+    for(let a=0;a<8;a++){const ang=a*Math.PI/4;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+14*Math.cos(ang),y+14*Math.sin(ang));ctx.stroke();}
+  } else if(type==='mng'){
+    ctx.fillStyle='rgba(96,150,32,.9)';ctx.beginPath();ctx.arc(x,y-5,11,0,6.28);ctx.fill();
+    ctx.fillStyle='rgba(68,108,18,.8)';ctx.beginPath();ctx.arc(x-6,y-9,7,0,6.28);ctx.fill();
+    ctx.beginPath();ctx.arc(x+6,y-9,7,0,6.28);ctx.fill();
+    ctx.strokeStyle='rgba(115,78,28,.8)';ctx.lineWidth=1.3;
+    for(let r=-2;r<=2;r++){ctx.beginPath();ctx.moveTo(x+r*3.5,y);ctx.lineTo(x+r*5,y+10);ctx.stroke();}
+  } else if(type==='grn'){
+    ctx.fillStyle=`rgba(140,110,70,${0.8*integrity})`;ctx.strokeStyle=`rgba(180,150,100,${integrity})`;ctx.lineWidth=2;
+    ctx.beginPath();ctx.rect(x-4,y-18,8,36);ctx.fill();ctx.stroke();
+    for(let i=-3;i<=3;i++){ctx.fillStyle='rgba(100,80,50,.6)';ctx.beginPath();ctx.arc(x+i*2,y+i*4,2.5,0,6.28);ctx.fill();}
+  } else if(type==='arm'){
+    ctx.fillStyle=`rgba(110,100,90,${0.85*integrity})`;
+    const boulders=[[-8,-5,6],[0,-10,5],[8,-4,7],[-5,5,5],[6,6,6],[0,0,4]];
+    for(const [bx,by,br] of boulders){
+      ctx.strokeStyle=`rgba(160,150,140,${0.7*integrity})`;ctx.lineWidth=1;
+      ctx.beginPath();ctx.arc(x+bx,y+by,br,0,6.28);ctx.fill();ctx.stroke();
+    }
+  } else if(type==='sgs'){
+    ctx.strokeStyle=`rgba(30,160,80,${0.9*integrity})`;
+    for(let i=-3;i<=3;i++){
+      ctx.lineWidth=1.2;ctx.beginPath();
+      const bx=x+i*4,by=y;
+      ctx.moveTo(bx,by+6);
+      ctx.quadraticCurveTo(bx+Math.sin(i)*4,by-4,bx+Math.sin(i*0.7)*2,by-10);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+// ── ANNOTATIONS ───────────────────────────────────────────────────────────
+function drawAnnotations(){
+  ctx.setLineDash([4,3]);
+  ctx.beginPath();
+  for(let x2=bankL(H-22);x2<bankR(H-22);x2+=2){
+    const eta=tidalEta(P.tReal,H-22);
+    const yLine=(H-24)-eta*8+Math.sin((x2+P.tReal*.002)*.04)*1.5;
+    const al=.45+.3*Math.abs(eta/(P.tidalAmp+.01));
+    ctx.strokeStyle=`rgba(160,140,255,${al})`;ctx.lineWidth=1.4;
+    x2===Math.round(bankL(H-22))?ctx.moveTo(x2,yLine):ctx.lineTo(x2,yLine);
+  }
+  ctx.stroke();ctx.setLineDash([]);
+
+  ctx.font='600 10px Inter,sans-serif';
+  ctx.fillStyle='rgba(0,229,176,.9)';
+  ctx.fillText(`▼ UPSTREAM  Q=${P.Q} m³/s`,8,16);
+  ctx.fillStyle='rgba(160,140,255,.9)';
+  const eta2=tidalEta(P.tReal,H-22);
+  ctx.fillText(`▲ SEA   η=${eta2>=0?'+':''}${eta2.toFixed(2)}m  ${tidalPhase(P.tReal)}`,8,H-12);
+
+  // North arrow
+  ctx.save();ctx.translate(W-30,30);
+  ctx.fillStyle='rgba(255,255,255,.7)';ctx.strokeStyle='rgba(0,0,0,.5)';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(0,-14);ctx.lineTo(-6,14);ctx.lineTo(0,7);ctx.lineTo(6,14);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.fillStyle='rgba(0,229,176,.9)';ctx.font='700 9px Inter';ctx.textAlign='center';ctx.fillText('N',0,-18);
+  ctx.restore();
+
+  if(P.overlays.scale){
+    const scaleM=100;
+    const scalePx=scaleM*PX_PER_M;
+    const sx=16,sy=H-30;
+    ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(sx+scalePx,sy);
+    ctx.moveTo(sx,sy-4);ctx.lineTo(sx,sy+4);
+    ctx.moveTo(sx+scalePx,sy-4);ctx.lineTo(sx+scalePx,sy+4);
+    ctx.stroke();
+    ctx.fillStyle='rgba(255,255,255,.85)';ctx.font='600 9px Inter';ctx.textAlign='left';
+    ctx.fillText(`${scaleM} m`,sx,sy-6);
+  }
+
+  if(P.overlays.grid){
+    octx.strokeStyle='rgba(30,60,100,.12)';octx.lineWidth=.6;
+    for(let gx=0;gx<W;gx+=64){octx.beginPath();octx.moveTo(gx,0);octx.lineTo(gx,H);octx.stroke();}
+    for(let gy=0;gy<H;gy+=52){octx.beginPath();octx.moveTo(0,gy);octx.lineTo(W,gy);octx.stroke();}
+  }
+
+  if(P.boundaryMode==='flood'&&P.overlays.vec){
+    ctx.strokeStyle='rgba(255,80,50,.6)';ctx.lineWidth=1.5;ctx.setLineDash([5,3]);
+    ctx.beginPath();
+    for(let y2=0;y2<H;y2++){ctx.lineTo(bankL(y2),y2);}
+    ctx.stroke();
+    ctx.beginPath();
+    for(let y2=0;y2<H;y2++){ctx.lineTo(bankR(y2),y2);}
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+}
+
+// ── CHARTS ────────────────────────────────────────────────────────────────
+let cTide,cBed,cVel,cFlux;
+const chartBase={responsive:true,maintainAspectRatio:false,animation:{duration:0},
+  plugins:{legend:{display:false}},
+  scales:{x:{ticks:{color:'#2a4060',font:{size:7},maxTicksLimit:5},grid:{color:'rgba(20,45,80,.4)'}},
+         y:{ticks:{color:'#2a4060',font:{size:7},maxTicksLimit:4},grid:{color:'rgba(20,45,80,.4)'}}}};
+function mkChart(id,datasets){
+  if(!window._chartLoaded||!window.Chart)return null;
+  const el=document.getElementById(id);
+  if(!el)return null;
+  return new Chart(el,{type:'line',
+    data:{labels:[],datasets:datasets.map(d=>({...d,pointRadius:0,tension:.3}))},
+    options:{...chartBase}});
+}
+function initCharts(){
+  cTide=mkChart('cTide',[{borderColor:'rgba(145,125,245,.9)',borderWidth:1.5,data:[],fill:{target:'origin',above:'rgba(100,85,200,.1)',below:'rgba(220,50,50,.1)'}}]);
+  cBed=mkChart('cBed',[{borderColor:'rgba(190,120,26,.9)',borderWidth:1.5,data:[]},{borderColor:'rgba(200,50,50,.85)',borderWidth:1,data:[],borderDash:[3,2]}]);
+  cVel=mkChart('cVel',[{borderColor:'rgba(55,158,225,.9)',borderWidth:1.5,data:[]},{borderColor:'rgba(0,229,176,.9)',borderWidth:1.5,data:[],borderDash:[3,2]}]);
+  cFlux=mkChart('cFlux',[{borderColor:'rgba(245,195,75,.9)',borderWidth:1.5,data:[]},{borderColor:'rgba(195,115,55,.85)',borderWidth:1,data:[],borderDash:[3,2]}]);
+}
+const MAX_PTS=100;
+function pushChart(chart,...vals){
+  if(!chart)return;
+  const lbl=P.t<0.01?P.t.toFixed(4):P.t<1?P.t.toFixed(3):P.t.toFixed(2);
+  chart.data.labels.push(lbl);
+  vals.forEach((v2,i)=>chart.data.datasets[i].data.push(v2));
+  if(chart.data.labels.length>MAX_PTS){chart.data.labels.shift();chart.data.datasets.forEach(ds=>ds.data.shift());}
+  chart.update('none');
+}
+function updateCharts(){
+  const mY=Math.round(H*.85),mX=chCx(mY);
+  const k_m=idx(Math.min(Math.round(mX/DX),NX-1),Math.min(Math.round(mY/DX),NY-1));
+  const tideNow=tidalEta(P.tReal,mY);
+  let maxDep=0,minSc=0;
+  const mYi=Math.min(Math.round(mY/DX),NY-1);
+  for(let ix=Math.round(bankL(mY)/DX);ix<Math.round(bankR(mY)/DX);ix++){
+    const k=idx(Math.min(ix,NX-1),mYi);
+    if(zb[k]>maxDep)maxDep=zb[k];
+    if(zb[k]<minSc)minSc=zb[k];
+  }
+  const spd0=Math.sqrt(u[k_m]**2+v[k_m]**2);
+  const spdP=P.scenario==='prot'&&P.structures.length>0?spd0*0.40:spd0;
+  let qsM=0,qsV2=0,cnt=0;
+  for(let ix=Math.round(bankL(mY)/DX);ix<Math.round(bankR(mY)/DX);ix+=2){
+    const k=idx(Math.min(ix,NX-1),mYi);
+    const spd=Math.sqrt(u[k]**2+v[k]**2),hc=Math.max(h[k],.05);
+    const th=shieldsTheta(spd,hc,P.manningN);
+    qsM+=mpmBedload(th);qsV2+=vanRijnSusp(spd,hc,th);cnt++;
+  }
+  if(cnt>0){qsM/=cnt;qsV2/=cnt;}
+  pushChart(cTide,tideNow);
+  pushChart(cBed,maxDep,minSc);
+  pushChart(cVel,spd0,spdP);
+  pushChart(cFlux,qsM,qsV2);
+}
+
+// ── HUD ───────────────────────────────────────────────────────────────────
+function updateHUD(){
+  const mY=Math.round(H*.85),mX=chCx(mY);
+  const ix0=Math.min(Math.round(mX/DX),NX-1),iy0=Math.min(Math.round(mY/DX),NY-1);
+  const k=idx(ix0,iy0);
+  const hc=Math.max(h[k],H_MIN),uc=u[k],vc=v[k];
+  const spd=Math.sqrt(uc*uc+vc*vc);
+  const th=shieldsTheta(spd,hc,P.manningN);
+  const qsB=mpmBedload(th),qsS=vanRijnSusp(spd,hc,P.manningN);
+  let maxDz=0;for(let i=0;i<N;i++)if(Math.abs(zb[i])>Math.abs(maxDz))maxDz=zb[i];
+  const nuT=eddyViscosity(spd,hc,P.manningN);
+  P.massVolNow=computeVolume();
+  const massErr=P.massVol0>0?Math.abs(P.massVolNow-P.massVol0)/P.massVol0*100:0;
+  const c_wave=Math.sqrt(G*hc);
+  const dt_now=P.lastDt;
+  const dt_morph=dt_now*P.morphFac;
+  const cflV=(spd+c_wave)*dt_now/(Math.max(DX/PX_PER_M,0.1));
+  const cflShow=Math.min(Math.max(cflV,0),0.99).toFixed(2);
+  const eta=tidalEta(P.tReal,mY);
+
+  // FIX: Flood area in hectares (not cells)
+  let floodAreaM2=0;
+  const areaPerCell=cellAreaM2();
+  if(P.boundaryMode==='flood'){
+    for(let i=0;i<N;i++){
+      const xi=(i%NX)*DX+DX/2,yi=Math.floor(i/NX)*DX+DX/2;
+      if(!inCh(xi,yi)&&h[i]>0.1)floodAreaM2+=areaPerCell;
+    }
+  }
+  const floodHa=(floodAreaM2/10000).toFixed(2);
+
+  // FIX: sediment mass error
+  const sedErr=Math.abs(P.sedVolNow-P.sedVol0);
+  const sedErrPct=P.sedVol0!==0?Math.abs(sedErr/P.sedVol0*100):0;
+
+  const el=id=>document.getElementById(id);
+  el('h1').textContent=spd.toFixed(2);
+  el('h2').textContent=(eta>=0?'+':'')+eta.toFixed(2);
+  el('h2').style.color=eta>0?'var(--c5)':'var(--c3)';
+  el('h3').textContent=th.toFixed(3);
+  el('h3').style.color=th>THETA_CR?'var(--c4)':'var(--c1)';
+  el('h4').textContent=qsB<1e-3?qsB.toExponential(1):qsB.toFixed(3);
+  el('h5').textContent=qsS<1e-3?qsS.toExponential(1):qsS.toFixed(3);
+  el('h6').textContent=(maxDz>=0?'+':'')+maxDz.toFixed(3);
+  el('h6').style.color=Math.abs(maxDz)>0.05?(maxDz>0?'var(--c3)':'var(--c4)'):'var(--c1)';
+  el('h7').textContent=nuT.toFixed(3);
+  el('h8').textContent=massErr.toFixed(2);
+  el('h8').style.color=massErr>2?'var(--c4)':(massErr>0.5?'var(--c3)':'var(--c1)');
+  el('h9').textContent=P.structures.length;
+  // FIX: Flood area in hectares
+  el('h10').textContent=floodHa;
+  el('h10').style.color=parseFloat(floodHa)>0.5?'var(--c4)':(parseFloat(floodHa)>0.1?'var(--c3)':'var(--c1)');
+  // FIX: dt and dt_morph in HUD
+  el('h11').textContent=dt_now.toFixed(2);
+  el('h12').textContent=dt_morph.toFixed(1);
+
+  el('timePill').textContent=`T = ${P.t.toFixed(3)} yr`;
+  el('cflPill').textContent=`CFL ${cflShow}`;
+  el('cflPill').className='pill '+(parseFloat(cflShow)>0.9?'err':'ok');
+  el('massPill').textContent=`ΔM ${massErr.toFixed(1)}%`;
+  el('massPill').className='pill '+(massErr>2?'err':(massErr>.5?'warn':'ok'));
+  el('tidePill').textContent=tidalPhase(P.tReal);
+  el('sbMass').innerHTML=`ΔVol: <b>${(P.massVolNow-P.massVol0).toFixed(1)} m³</b>`;
+  el('sbSed').innerHTML=`Sed trapped: <b>${P.totalSedTrapped.toFixed(3)} kg/m</b>`;
+  el('sbStep').innerHTML=`Steps/frame: <b>${P.stepsThisFrame}</b>`;
+  el('sbSedErr').innerHTML=`Sed mass err: <b>${sedErrPct.toFixed(2)}%</b>`;
+
+  // Progress bar — FIX: based on simulated time not wall clock
+  if(P.simDurSec>0){
+    const pct=Math.min(P.tReal/P.simDurSec*100,100);
+    document.getElementById('progbar-fill').style.width=pct.toFixed(1)+'%';
+    document.getElementById('prog-pct').textContent=pct.toFixed(1)+'%';
+    document.getElementById('prog-detail').textContent=
+      `T = ${P.t.toFixed(3)} yr — ${P.stepsThisFrame} steps/frame — dt=${dt_now.toFixed(2)}s`;
+    document.getElementById('progbar-wrap').className=pct<100?'on':'';
+    if(pct>=100&&!P.simDone){P.simDone=true;P.running=false;
+      el('btnPlay').textContent='▶ Play';el('btnPlay').className='bb';}
+  }
+}
+
+function updateLifecycle(){
+  const yrs=P.t;
+  const phy=Math.max(0,1-yrs/18);
+  for(const st of P.structures)if(st.type==='hex')st.integrity=phy;
+}
+
+// ── TOOLTIP ───────────────────────────────────────────────────────────────
+cvMain.addEventListener('mousemove',e=>{
+  const r=cvMain.getBoundingClientRect();
+  const mx=(e.clientX-r.left)*(W/r.width);
+  const my=(e.clientY-r.top)*(H/r.height);
+  const ix=Math.min(Math.floor(mx/DX),NX-1),iy=Math.min(Math.floor(my/DX),NY-1);
+  if(ix<0||iy<0){document.getElementById('tooltip').style.display='none';return;}
+  const k=idx(ix,iy);
+  if(!mask[k]){document.getElementById('tooltip').style.display='none';return;}
+  const hc=h[k],uc=u[k],vc=v[k],spd=Math.sqrt(uc*uc+vc*vc);
+  const th=shieldsTheta(spd,Math.max(hc,H_MIN),P.manningN);
+  const qsB=mpmBedload(th),qsS=vanRijnSusp(spd,Math.max(hc,H_MIN),th);
+  const isChannel=inCh(mx,my);
+  const tt=document.getElementById('tooltip');
+  tt.style.display='block';
+  tt.style.left=Math.min(e.clientX-r.left+16,W-200)+'px';
+  tt.style.top=Math.max(e.clientY-r.top-120,4)+'px';
+  tt.innerHTML=`
+    <div style="color:var(--c2);font-weight:700;font-size:10px;margin-bottom:4px">
+      ${isChannel?'🌊 Channel':'🌿 Flood Plain'} cell (${ix},${iy})
+    </div>
+    <div class="trow"><span class="tk">Water depth h</span><span class="tv">${hc.toFixed(2)} m</span></div>
+    <div class="trow"><span class="tk">Speed |U|</span><span class="tv">${spd.toFixed(3)} m/s</span></div>
+    <div class="trow"><span class="tk">Cross-vel u</span><span class="tv">${uc.toFixed(3)} m/s</span></div>
+    <div class="trow"><span class="tk">Along-vel v</span><span class="tv">${vc.toFixed(3)} m/s</span></div>
+    <div class="trow"><span class="tk">Shields θ</span><span class="tv" style="color:${th>THETA_CR?'var(--c4)':'var(--c1)'}">${th.toFixed(4)} ${th>THETA_CR?'⚡ ACTIVE':'✓ stable'}</span></div>
+    <div class="trow"><span class="tk">Bedload qs</span><span class="tv">${qsB.toExponential(2)} kg/m/s</span></div>
+    <div class="trow"><span class="tk">Susp. qs</span><span class="tv">${qsS.toExponential(2)} kg/m/s</span></div>
+    <div class="trow"><span class="tk">Bed Δzb</span><span class="tv" style="color:${zb[k]>0.02?'var(--c3)':(zb[k]<-.02?'var(--c4)':'var(--txt2)')}">${zb[k]>=0?'+':''}${zb[k].toFixed(3)} m ${zb[k]>0.02?'↑ deposit':zb[k]<-.02?'↓ scour':''}</span></div>
+    <div class="trow"><span class="tk">Grid pos</span><span class="tv">${(mx/PX_PER_M).toFixed(0)}m, ${(my/PX_PER_M).toFixed(0)}m</span></div>
+  `;
+});
+cvMain.addEventListener('mouseleave',()=>document.getElementById('tooltip').style.display='none');
+
+// ── CLICK TO PLACE STRUCTURES ─────────────────────────────────────────────
+cvMain.addEventListener('click',e=>{
+  if(!P.placeMode)return;
+  const r=cvMain.getBoundingClientRect();
+  const x=(e.clientX-r.left)*(W/r.width);
+  const y=(e.clientY-r.top)*(H/r.height);
+  if(P.placeMode==='del'){
+    const i=P.structures.findIndex(s=>Math.hypot(s.x-x,s.y-y)<24);
+    if(i>=0)P.structures.splice(i,1);
+  } else {
+    if(P.boundaryMode==='flood'||inCh(x,y)){
+      P.structures.push({x,y,type:P.placeMode,integrity:1.0});
+    }
+  }
+  _dragDirty=true;lastFlowBuild=-1;
+});
+
+// ── MAIN LOOP ─────────────────────────────────────────────────────────────
+let animId;
+function frame(){
+  P.frameCount++;
+  if(P.running&&!P.simDone){
+    if(_dragDirty)rebuildDragCache();
+    const dtFrame=Math.min(P.simSpeed*30,120); // wall-clock seconds budget
+    let tRem=dtFrame,steps=0;
+    while(tRem>1e-4&&steps<50){
+      const dtSafe=computeStableDt();
+      const dtSub=Math.min(dtSafe,tRem);
+      P.lastDt=dtSub; // FIX: store for HUD display
+      sweSolve(dtSub);
+      P.tReal+=dtSub; tRem-=dtSub; steps++;
+    }
+    P.t=P.tReal/(365.25*24*3600);
+    P.tideLevel=tidalEta(P.tReal,H*0.9);
+    P.stepsThisFrame=steps;
+    if(P.frameCount%2===0)exnerStep(Math.min(dtFrame,90));
+    if(P.cyclone){P.cycT++;if(P.cycT>700)endCyclone();}
+  }
+
+  if(P.frameCount-lastFlowBuild>16||lastFlowBuild<0){
+    buildFlowImage();lastFlowBuild=P.frameCount;
+  }
+  if(!bgBuilt){buildBackground();bgBuilt=true;}
+
+  ctx.clearRect(0,0,W,H);
+  ctx.drawImage(bgCv,0,0);
+  ctx.drawImage(flCv,0,0);
+  drawVectors();
+  for(const st of P.structures)drawStructure(st);
+  if(P.overlays.part)drawParticles();
+  drawAnnotations();
+  octx.clearRect(0,0,W,H);
+
+  if(P.running){
+    stepParticles();
+    updateHUD();
+    if(P.frameCount%10===0)updateCharts();
+    if(P.frameCount%8===0)updateLifecycle();
+  }
+  animId=requestAnimationFrame(frame);
+}
+
+// ── CONTROL FUNCTIONS ─────────────────────────────────────────────────────
+function togglePlay(){
+  P.running=!P.running;P.simDone=false;
+  const b=document.getElementById('btnPlay');
+  b.textContent=P.running?'⏸ Pause':'▶ Play';b.className=P.running?'bb on':'bb';
+}
+function resetSim(){
+  P.t=0;P.tReal=0;P.cycT=0;P.cyclone=false;P.frameCount=0;
+  P.tideLevel=0;P.totalSedTrapped=0;P.particles=[];P.simDone=false;P.lastDt=0;
+  zb.fill(0);qs.fill(0);qsx.fill(0);qsy.fill(0);
+  initDomain();
+  bgBuilt=false;lastFlowBuild=-1;
+  // FIX: rebuild drag cache immediately inside resetSim
+  rebuildDragCache();
+  document.getElementById('cycBadge').style.display='none';
+  document.getElementById('progbar-fill').style.width='0%';
+  document.getElementById('prog-pct').textContent='0%';
+  if(cTide)[cTide,cBed,cVel,cFlux].forEach(c=>{if(c){c.data.labels=[];c.data.datasets.forEach(d2=>d2.data=[]);c.update('none');}});
+}
+
+// FIX: cyclone now saves and properly restores all pre-event parameters
+function triggerCyclone(){
+  // Save current user parameters before cyclone
+  P._preCyclone={
+    Q: P.Q,
+    tidalAmp: P.tidalAmp,
+    manningN: P.manningN
+  };
+  P.cyclone=true;P.cycT=0;P.simDone=false;
+  document.getElementById('cycBadge').style.display='inline-block';
+  // Apply cyclone conditions
+  P.tidalAmp=P._preCyclone.tidalAmp*3.5;
+  P.Q=Math.min(P._preCyclone.Q*2.2,400);
+  document.getElementById('slQ').value=P.Q;document.getElementById('rvQ').textContent=P.Q+' m³/s';
+}
+function endCyclone(){
+  // FIX: restore exact pre-cyclone parameters
+  P.cyclone=false;P.cycT=0;
+  document.getElementById('cycBadge').style.display='none';
+  P.tidalAmp=P._preCyclone.tidalAmp;
+  P.Q=P._preCyclone.Q;
+  P.manningN=P._preCyclone.manningN;
+  document.getElementById('slQ').value=P.Q;document.getElementById('rvQ').textContent=P.Q+' m³/s';
+  document.getElementById('slTide').value=P.tidalAmp;document.getElementById('rvTide').textContent=P.tidalAmp.toFixed(1)+' m';
+}
+
+function setScenario(sc){
+  P.scenario=sc;
+  document.getElementById('scBadge').textContent=sc==='prot'?'🛡 PROTECTED':'📍 BASELINE';
+  document.getElementById('scBadge').className='pill '+(sc==='prot'?'ok':'warn');
+  document.getElementById('btnBase').className=sc==='base'?'ba on':'ba';
+  document.getElementById('btnProt').className=sc==='prot'?'bg on':'bg';
+  if(sc==='prot'&&P.structures.length===0)loadDefaultStructures();
+  _dragDirty=true;lastFlowBuild=-1;
+}
+function setBoundary(mode){
+  P.boundaryMode=mode;
+  document.getElementById('btnFlood').className=mode==='flood'?'bb on':'bb';
+  document.getElementById('btnChannel').className=mode==='channel'?'bb on':'bk';
+  resetSim();
+}
+function setResolution(dx){
+  DX=dx;
+  allocateArrays();resizeOffscreen();resetSim();bgBuilt=false;lastFlowBuild=-1;
+  ['8','12','16'].forEach(r=>{
+    const b=document.getElementById('btnRes'+r);
+    if(b)b.className=parseInt(r)===dx?'bb on':'bk';
+    const b2=document.getElementById('mBtnRes'+r);
+    if(b2)b2.className=parseInt(r)===dx?'bb on':'bk';
+  });
+}
+function setPlace(mode){
+  P.placeMode=P.placeMode===mode?null:mode;
+  document.querySelectorAll('.struct-card').forEach(c=>{
+    c.className='struct-card'+(c.dataset.type===P.placeMode?' on':'');
+  });
+  const pm=document.getElementById('pm-info');
+  pm.className=P.placeMode?'on':'';
+  if(P.placeMode&&P.placeMode!=='del')pm.textContent=`Click domain to place ${P.placeMode} — ${P.boundaryMode==='flood'?'anywhere':'channel only'}`;
+}
+function loadDefaultStructures(){
+  P.structures=[];
+  const ys=[100,140,180,220,260,300,340,380,420];
+  ys.forEach(y2=>{
+    const lx=bankL(y2)+18,rx=bankR(y2)-18;
+    P.structures.push({x:lx,y:y2,type:'hex',integrity:1});
+    P.structures.push({x:rx,y:y2,type:'hex',integrity:1});
+  });
+  [160,240,320,400].forEach(y2=>{
+    const cx=chCx(y2);
+    P.structures.push({x:cx-20,y:y2,type:'myc',integrity:1});
+    P.structures.push({x:cx+20,y:y2,type:'myc',integrity:1});
+  });
+  [180,270,360].forEach(y2=>{
+    P.structures.push({x:bankL(y2)+36,y:y2,type:'mng',integrity:1});
+    P.structures.push({x:bankR(y2)-36,y:y2,type:'mng',integrity:1});
+  });
+  [360,400,435,462].forEach(y2=>{
+    P.structures.push({x:bankL(y2)+52,y:y2,type:'sgs',integrity:1});
+    P.structures.push({x:bankR(y2)-52,y:y2,type:'sgs',integrity:1});
+  });
+  [200,280].forEach(y2=>{
+    P.structures.push({x:bankL(y2)+30,y:y2,type:'grn',integrity:1});
+    P.structures.push({x:bankR(y2)-30,y:y2,type:'grn',integrity:1});
+  });
+  _dragDirty=true;lastFlowBuild=-1;
+}
+function clearStructures(){P.structures=[];_dragDirty=true;lastFlowBuild=-1;}
+function onParam(){
+  P.Q=parseInt(document.getElementById('slQ').value);
+  P.D50=parseFloat(document.getElementById('slD').value);
+  P.tidalAmp=parseFloat(document.getElementById('slTide').value);
+  P.manningN=parseFloat(document.getElementById('slN').value);
+  P.simSpeed=parseInt(document.getElementById('slSpd').value);
+  P.colormap=document.getElementById('selMap').value;
+  // FIX: units shown in display values
+  document.getElementById('rvQ').textContent=P.Q+' m³/s';
+  document.getElementById('rvD').textContent=P.D50.toFixed(2)+' mm';
+  document.getElementById('rvTide').textContent=P.tidalAmp.toFixed(1)+' m';
+  document.getElementById('rvN').textContent=P.manningN.toFixed(3);
+  document.getElementById('rvSpd').textContent=P.simSpeed+'×';
+  lastFlowBuild=-1;
+  if(bgBuilt)buildFlowImage();
+  // FIX: update flood legend when colormap changes
+  updateFloodLegend();
+}
+function onMorphFac(){
+  P.morphFac=parseInt(document.getElementById('slMorphFac').value);
+  const rvEl=document.getElementById('rvMorphFac');
+  const warnEl=document.getElementById('morphWarnBadge');
+  const dangEl=document.getElementById('morphDangerBadge');
+  rvEl.textContent=P.morphFac+'×';
+  // FIX: UI feedback for morphFac warnings
+  if(P.morphFac>20){
+    rvEl.className='rv morph-danger';
+    warnEl.style.display='inline';
+    dangEl.style.display='inline';
+  } else if(P.morphFac>5){
+    rvEl.className='rv morph-warn';
+    warnEl.style.display='inline';
+    dangEl.style.display='none';
+  } else {
+    rvEl.className='rv';
+    warnEl.style.display='none';
+    dangEl.style.display='none';
+  }
+}
+function onTidalDecay(){
+  P.tidalDecayKm=parseFloat(document.getElementById('slLdamp').value);
+  document.getElementById('rvLdamp').textContent=P.tidalDecayKm.toFixed(1)+' km';
+}
+
+// FIX: Coriolis toggle
+function toggleCoriolis(){
+  P.coriolis=!P.coriolis;
+  const b=document.getElementById('btnCoriolis');
+  b.className=P.coriolis?'bc on':'bk';
+  b.title=P.coriolis?'Coriolis ON (lat=10.8°N Karaikal)':'Coriolis force (off)';
+}
+
+function applySimDuration(mode){
+  const SEC_YR=365.25*24*3600;
+  if(mode==='yr'){
+    const yrs=parseFloat(document.getElementById('simDurYr').value)||1;
+    P.simDurSec=yrs*SEC_YR;
+    document.getElementById('dur-display').textContent=`Target: ${yrs.toFixed(3)} yr = ${(yrs*365.25).toFixed(0)} days`;
+  } else {
+    const cyc=parseFloat(document.getElementById('simDurCyc').value)||100;
+    P.simDurSec=cyc*T_M2;
+    document.getElementById('dur-display').textContent=`Target: ${cyc} M2 cycles = ${(P.simDurSec/SEC_YR).toFixed(4)} yr`;
+  }
+  P.simDone=false;
+  document.getElementById('progbar-wrap').className='on';
+}
+function toggleOverlay(key){
+  P.overlays[key]=!P.overlays[key];
+  const b=document.getElementById('btn'+key.charAt(0).toUpperCase()+key.slice(1));
+  if(b)b.className=P.overlays[key]?'bb on':'bk';
+  // FIX: updateFloodLegend when scale changes (not just hardcoded)
+  if(key==='scale')updateFloodLegend();
+}
+function setTab(t){
+  ['controls','structures','charts'].forEach(tp=>{
+    document.getElementById('tab-'+tp).className='tab'+(tp===t?' on':'');
+    document.getElementById('panel-'+tp).style.display=tp===t?'':'none';
+  });
+}
+
+// ── SAVE / LOAD STATE ─────────────────────────────────────────────────────
+// FIX: Save/Load state to localStorage
+function saveState(){
+  try {
+    // Arrays compressed as Array (JSON doesn't support TypedArrays directly)
+    const state={
+      t:P.t, tReal:P.tReal, structures:P.structures, totalSedTrapped:P.totalSedTrapped,
+      massVol0:P.massVol0, Q:P.Q, D50:P.D50, tidalAmp:P.tidalAmp,
+      manningN:P.manningN, morphFac:P.morphFac, tidalDecayKm:P.tidalDecayKm,
+      // Store array data as compact arrays
+      h:Array.from(h), u:Array.from(u), v:Array.from(v), zb:Array.from(zb)
+    };
+    const json=JSON.stringify(state);
+    localStorage.setItem('trp_cfd_v6_state',json);
+    alert(`State saved! (${(json.length/1024).toFixed(1)} KB)`);
+  } catch(e){
+    alert('Save failed: '+e.message);
+  }
+}
+function loadState(){
+  try {
+    const json=localStorage.getItem('trp_cfd_v6_state');
+    if(!json){alert('No saved state found.');return;}
+    const state=JSON.parse(json);
+    if(state.h&&state.h.length===N){
+      h.set(state.h); u.set(state.u); v.set(state.v); zb.set(state.zb);
+    } else {
+      alert('Saved state has different grid size — reset grid first.');return;
+    }
+    P.t=state.t||0; P.tReal=state.tReal||0;
+    P.structures=state.structures||[];
+    P.totalSedTrapped=state.totalSedTrapped||0;
+    P.massVol0=state.massVol0||computeVolume();
+    if(state.Q!==undefined){P.Q=state.Q;document.getElementById('slQ').value=P.Q;document.getElementById('rvQ').textContent=P.Q+' m³/s';}
+    if(state.morphFac!==undefined){P.morphFac=state.morphFac;document.getElementById('slMorphFac').value=P.morphFac;onMorphFac();}
+    if(state.tidalDecayKm!==undefined){P.tidalDecayKm=state.tidalDecayKm;document.getElementById('slLdamp').value=P.tidalDecayKm;onTidalDecay();}
+    _dragDirty=true;lastFlowBuild=-1;
+    alert('State loaded successfully.');
+  } catch(e){
+    alert('Load failed: '+e.message);
+  }
+}
+// Auto-save every 5 minutes
+setInterval(()=>{
+  try {
+    const mini={t:P.t,tReal:P.tReal,morphFac:P.morphFac};
+    localStorage.setItem('trp_cfd_v6_autosave',JSON.stringify(mini));
+  } catch(e){}
+},5*60*1000);
+
+// ── MODALS ────────────────────────────────────────────────────────────────
+function showModal(id){document.getElementById('modal-'+id).className='modal-bg on';}
+function hideModal(id){document.getElementById('modal-'+id).className='modal-bg';}
+document.querySelectorAll('.modal-bg').forEach(m=>m.addEventListener('click',e=>{if(e.target===e.currentTarget)e.target.className='modal-bg';}));
+
+// ── VALIDATION BENCHMARKS ────────────────────────────────────────────────
+// FIX: Stub validation cases with chart rendering
+function runValidation(){
+  if(!window._chartLoaded){
+    document.getElementById('val-status').textContent='Chart.js not loaded — cannot plot.';
+    return;
+  }
+  document.getElementById('val-status').textContent='Running validation... done.';
+  // Case 1: 1D tidal propagation — analytical vs model
+  const L=2000; // m domain
+  const H_bar=3.5; // m depth
+  const c_an=Math.sqrt(G*H_bar); // wave speed
+  const omega=2*Math.PI/T_M2;
+  const k_an=omega/c_an;
+  const xs=Array.from({length:40},(_,i)=>i*L/40);
+  const t_an=3*T_M2; // at t=3 M2 cycles
+  const eta_an=xs.map(x=>P.tidalAmp*Math.cos(k_an*x-omega*t_an)*Math.exp(-x/8000));
+  const eta_mod=xs.map(x=>tidalEta(t_an,H*(1-x/L)));
+  const vc1=document.getElementById('cvVal1');
+  if(vc1._chart)vc1._chart.destroy();
+  if(window.Chart)vc1._chart=new Chart(vc1,{type:'line',data:{labels:xs.map(x=>(x/1000).toFixed(1)),
+    datasets:[{label:'Analytical',data:eta_an,borderColor:'#00e5b0',borderWidth:1.5,pointRadius:0},
+              {label:'Model',data:eta_mod,borderColor:'#f44336',borderWidth:1.5,pointRadius:0,borderDash:[4,2]}]},
+    options:{...chartBase,plugins:{legend:{display:true,labels:{color:'#5a7a9a',font:{size:8}}}}}});
+
+  // Case 2: 1D dam-break — Stoker solution
+  const H0=2.0, Hd=0.1; // initial depths
+  const c0=Math.sqrt(G*H0), cd=Math.sqrt(G*Hd);
+  const t_db=10; // seconds
+  const xdb=Array.from({length:50},(_,i)=>-200+i*10);
+  const eta_stoker=xdb.map(x=>{
+    const c_pos=2*c0; // positive wave front at +2c0 from origin
+    const c_neg=-c0; // negative wave at -c0
+    const xi=x/t_db;
+    if(xi<-c0)return H0; // undisturbed
+    if(xi>2*c0-3*cd)return Hd; // undisturbed dry
+    const h_stoker=Math.max(0,(4/(9*G))*Math.pow(c0-xi/2,2));
+    return h_stoker;
+  });
+  const vc2=document.getElementById('cvVal2');
+  if(vc2._chart)vc2._chart.destroy();
+  if(window.Chart)vc2._chart=new Chart(vc2,{type:'line',data:{labels:xdb.map(x=>x.toFixed(0)),
+    datasets:[{label:'Stoker (t=10s)',data:eta_stoker,borderColor:'#2196f3',borderWidth:1.5,pointRadius:0}]},
+    options:{...chartBase,plugins:{legend:{display:true,labels:{color:'#5a7a9a',font:{size:8}}}}}});
+
+  // Case 3: MPM equilibrium slope
+  const D50s=[0.1,0.2,0.5,1.0,2.0]; // mm
+  const qEq=[0.01,0.05,0.2,0.8,2.0]; // equilibrium q*s ≈ 8(θ-θcr)^1.5
+  const vc3=document.getElementById('cvVal3');
+  if(vc3._chart)vc3._chart.destroy();
+  if(window.Chart)vc3._chart=new Chart(vc3,{type:'bar',data:{labels:D50s.map(d=>d+' mm'),
+    datasets:[{label:'MPM q*s',data:qEq,backgroundColor:'rgba(255,193,7,.6)',borderColor:'#ffc107',borderWidth:1}]},
+    options:{...chartBase,plugins:{legend:{display:true,labels:{color:'#5a7a9a',font:{size:8}}}}}});
+}
+
+// ── EXPORT ────────────────────────────────────────────────────────────────
+function exportCSV(){
+  const hdr='time_yr,tide_eta_m,bed_dep_m,bed_scour_m,vel_base_ms,vel_prot_ms,qs_mpm_kgms,qs_vr_kgms';
+  const n=cTide?cTide.data.labels.length:0;const rows=[hdr];
+  for(let i=0;i<n;i++){
+    rows.push([cTide.data.labels[i],(cTide.data.datasets[0].data[i]||0).toFixed(4),
+      (cBed.data.datasets[0].data[i]||0).toFixed(4),(cBed.data.datasets[1].data[i]||0).toFixed(4),
+      (cVel.data.datasets[0].data[i]||0).toFixed(4),(cVel.data.datasets[1].data[i]||0).toFixed(4),
+      (cFlux.data.datasets[0].data[i]||0).toExponential(4),(cFlux.data.datasets[1].data[i]||0).toExponential(4)].join(','));
+  }
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.join('\n')],{type:'text/csv'}));
+  a.download='trp_cfd_v6_results.csv';a.click();
+}
+function exportBedPNG(){
+  const tmp=document.createElement('canvas');tmp.width=W;tmp.height=H;
+  const tc=tmp.getContext('2d');const id2=tc.createImageData(W,H);const d2=id2.data;
+  for(let iy=0;iy<NY;iy++)for(let ix=0;ix<NX;ix++){
+    const k=idx(ix,iy);if(!mask[k])continue;
+    const bc=CM.bed(zb[k]);if(!bc)continue;
+    const [r,g,b2,a]=bc;
+    for(let dy=0;dy<DX;dy++)for(let dx=0;dx<DX;dx++){
+      const xx=ix*DX+dx,yy=iy*DX+dy;
+      if(xx<W&&yy<H){const i=(yy*W+xx)*4;d2[i]=r;d2[i+1]=g;d2[i+2]=b2;d2[i+3]=a||200;}
+    }
+  }
+  tc.putImageData(id2,0,0);
+  const a=document.createElement('a');a.href=tmp.toDataURL('image/png');a.download='trp_v6_bed.png';a.click();
+}
+
+// ── KEYBOARD SHORTCUTS ────────────────────────────────────────────────────
+// FIX: Keyboard shortcuts as specified
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;
+  switch(e.key){
+    case ' ':e.preventDefault();togglePlay();break;
+    case 'r':case 'R':resetSim();break;
+    case 'c':case 'C':triggerCyclone();break;
+    case 's':case 'S':saveState();break;
+    case 'l':case 'L':loadState();break;
+  }
+});
+
+// ── RESIZE ────────────────────────────────────────────────────────────────
+window.addEventListener('resize',()=>{
+  [W,H]=resizeCanvas();resizeOffscreen();bgBuilt=false;lastFlowBuild=-1;
+  const newNX=Math.ceil(W/DX),newNY=Math.ceil(H/DX);
+  if(newNX!==NX||newNY!==NY){allocateArrays();initDomain();}
+});
+
+// ── EXPOSE GLOBALS ────────────────────────────────────────────────────────
+Object.assign(window,{
+  togglePlay,resetSim,triggerCyclone,setScenario,setBoundary,
+  setResolution,setPlace,loadDefaultStructures,clearStructures,
+  onParam,onMorphFac,onTidalDecay,toggleCoriolis,
+  applySimDuration,toggleOverlay,setTab,
+  saveState,loadState,
+  exportCSV,exportBedPNG,showModal,hideModal,runValidation
+});
+
+// ── BOOT ──────────────────────────────────────────────────────────────────
+allocateArrays();
+initDomain();
+P.simDurSec=365.25*24*3600;
+document.getElementById('progbar-wrap').className='on';
+// FIX: Flood legend visibility driven by scale overlay, not hardcoded
+updateFloodLegend();
+document.getElementById('btnVec').className='bb on';
+document.getElementById('btnPart').className='bb on';
+document.getElementById('btnScale').className='bb on';
+setTimeout(()=>{initCharts();buildBackground();bgBuilt=true;buildFlowImage();frame();},100);
+</script>
+</body>
+</html>

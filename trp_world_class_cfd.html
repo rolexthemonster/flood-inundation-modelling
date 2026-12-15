@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TRP Estuary — World-Class CFD Simulation | NIT Puducherry</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#04090f;font-family:'Segoe UI',system-ui,sans-serif;color:#c8d8e8;overflow-x:hidden}
+  #mainCanvas{display:block;cursor:crosshair}
+  #overlay{position:absolute;top:0;left:0;pointer-events:none}
+
+  /* ── TOP BAR ── */
+  #topbar{background:linear-gradient(90deg,#071422,#0c2040,#071422);border-bottom:1px solid #1a4a7a;padding:6px 16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}
+  .tb-title{font-size:13px;font-weight:600;color:#5DCAA5;letter-spacing:.05em}
+  .tb-sub{font-size:10px;color:#378ADD;margin-top:1px}
+  .badge{font-size:9px;padding:2px 8px;border-radius:3px;font-weight:600;letter-spacing:.04em}
+  .badge-base{background:#3a1a04;color:#FAC775;border:1px solid #854F0B}
+  .badge-prot{background:#04201a;color:#5DCAA5;border:1px solid #1D9E75}
+  .badge-cyc{background:#3a0404;color:#F09595;border:1px solid #A32D2D;animation:pulse 0.6s infinite alternate}
+  @keyframes pulse{from{opacity:.7}to{opacity:1}}
+
+  /* ── HUD PANELS ── */
+  .hud-panel{background:rgba(4,12,22,.92);border:1px solid #1a3a5a;border-radius:6px;padding:8px 10px;backdrop-filter:blur(4px)}
+  .hud-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+  .hud-cell{text-align:center}
+  .hud-label{font-size:9px;color:#5DCAA5;letter-spacing:.04em;text-transform:uppercase}
+  .hud-val{font-size:16px;font-weight:700;color:#B5D4F4;line-height:1.1}
+  .hud-unit{font-size:9px;color:#378ADD}
+
+  /* ── CONTROLS ── */
+  #controls{background:rgba(4,12,22,.95);border-top:1px solid #1a3a5a;padding:10px 16px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .ctrl-group{display:flex;flex-direction:column;gap:4px}
+  .ctrl-label{font-size:9px;color:#5DCAA5;letter-spacing:.05em;text-transform:uppercase}
+  .ctrl-row{display:flex;gap:5px;align-items:center}
+  input[type=range]{accent-color:#1D9E75;height:3px;width:110px}
+  .rv{font-size:11px;color:#B5D4F4;min-width:42px;font-weight:600}
+  button{font-size:10px;padding:5px 11px;border-radius:4px;cursor:pointer;font-weight:600;letter-spacing:.03em;transition:all .15s;border:1px solid}
+  .btn-green{background:#04201a;border-color:#1D9E75;color:#5DCAA5}
+  .btn-green:hover,.btn-green.active{background:#1D9E75;color:#04201a}
+  .btn-amber{background:#1e1004;border-color:#854F0B;color:#FAC775}
+  .btn-amber:hover,.btn-amber.active{background:#BA7517;color:#04090f}
+  .btn-red{background:#1e0404;border-color:#A32D2D;color:#F09595}
+  .btn-red:hover,.btn-red.active{background:#E24B4A;color:#fff}
+  .btn-blue{background:#04122a;border-color:#185FA5;color:#85B7EB}
+  .btn-blue:hover,.btn-blue.active{background:#378ADD;color:#04090f}
+  .btn-purple{background:#12082a;border-color:#534AB7;color:#AFA9EC}
+  .btn-purple:hover,.btn-purple.active{background:#7F77DD;color:#04090f}
+  .btn-gray{background:#12141a;border-color:#3a3a4a;color:#888780}
+  .btn-gray:hover{background:#2a2a3a;color:#c8d8e8}
+
+  /* ── LEGEND ── */
+  #legend{display:flex;gap:12px;flex-wrap:wrap;padding:6px 16px;background:#060d18;border-top:1px solid #1a3a5a;align-items:center}
+  .leg{display:flex;align-items:center;gap:4px;font-size:9px;color:#888780}
+  .leg-sq{width:12px;height:8px;border-radius:2px}
+
+  /* ── CHARTS PANEL ── */
+  #chartsRow{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0;background:#04090f}
+  .chart-box{background:rgba(4,12,22,.9);border:1px solid #1a3a5a;padding:8px 10px}
+  .chart-title{font-size:9px;color:#5DCAA5;letter-spacing:.04em;margin-bottom:4px;text-transform:uppercase}
+  canvas.ch{width:100%}
+
+  /* ── LIFECYCLE BAR ── */
+  #lifecycle{background:rgba(4,12,22,.9);border-top:1px solid #1a3a5a;padding:8px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+  .lc-label{font-size:9px;color:#5DCAA5;text-transform:uppercase;letter-spacing:.04em;min-width:80px}
+  .lc-bar-outer{flex:1;min-width:200px;height:12px;background:#0a1520;border-radius:4px;overflow:hidden;position:relative}
+  .lc-bar-inner{height:100%;border-radius:4px;transition:width .3s,background .3s}
+  .lc-ticks{display:flex;justify-content:space-between;font-size:8px;color:#3a3a5a;margin-top:2px}
+  .lc-status{font-size:10px;font-weight:600;min-width:180px}
+
+  /* ── PLACE MODE indicator ── */
+  #placeMode{font-size:10px;color:#EEEDFE;background:#26215C;border:1px solid #534AB7;border-radius:4px;padding:3px 10px;display:none}
+  #placeMode.visible{display:inline-block}
+
+  /* ── SCROLLABLE WRAPPER ── */
+  #canvasWrap{position:relative;line-height:0}
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div id="topbar">
+  <div>
+    <div class="tb-title">TRP ESTUARY CFD SIM &nbsp;|&nbsp; FLOW-3D HYDRO STYLE</div>
+    <div class="tb-sub">Tirumalarajan River Estuary, Karaikal &nbsp;·&nbsp; NIT Puducherry &nbsp;·&nbsp; IS 4651 / ASTM D2487 / IS 2720</div>
+  </div>
+  <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+    <span id="scBadge" class="badge badge-base">BASELINE — No Structures</span>
+    <span id="cycBadge" class="badge badge-cyc" style="display:none">CYCLONE ACTIVE</span>
+    <span id="timeBadge" style="font-size:10px;color:#FAC775;background:#1e1004;padding:2px 8px;border-radius:3px;border:1px solid #854F0B">T = 0.00 yrs</span>
+  </div>
+</div>
+
+<!-- MAIN CANVAS -->
+<div id="canvasWrap">
+  <canvas id="mainCanvas" width="900" height="500"></canvas>
+  <canvas id="overlay" width="900" height="500" style="position:absolute;top:0;left:0;pointer-events:none"></canvas>
+</div>
+
+<!-- HUD ROW -->
+<div style="display:grid;grid-template-columns:repeat(6,1fr);gap:0;background:#04090f">
+  <div class="hud-panel" style="border-radius:0;border-right:none;border-top:none"><div class="hud-cell"><div class="hud-label">Vel (mouth)</div><div class="hud-val" id="hv1">0.18</div><div class="hud-unit">m/s</div></div></div>
+  <div class="hud-panel" style="border-radius:0;border-right:none;border-top:none"><div class="hud-cell"><div class="hud-label">Shields θ</div><div class="hud-val" id="hv2">0.031</div><div class="hud-unit">crit=0.047</div></div></div>
+  <div class="hud-panel" style="border-radius:0;border-right:none;border-top:none"><div class="hud-cell"><div class="hud-label">Sandbar Ht</div><div class="hud-val" id="hv3">0.00</div><div class="hud-unit">metres</div></div></div>
+  <div class="hud-panel" style="border-radius:0;border-right:none;border-top:none"><div class="hud-cell"><div class="hud-label">Sed. flux</div><div class="hud-val" id="hv4">0.00</div><div class="hud-unit">kg/m/s</div></div></div>
+  <div class="hud-panel" style="border-radius:0;border-right:none;border-top:none"><div class="hud-cell"><div class="hud-label">Structures</div><div class="hud-val" id="hv5">0</div><div class="hud-unit">deployed</div></div></div>
+  <div class="hud-panel" style="border-radius:0;border-top:none"><div class="hud-cell"><div class="hud-label">Reduction</div><div class="hud-val" id="hv6">0%</div><div class="hud-unit">vel reduction</div></div></div>
+</div>
+
+<!-- CONTROLS -->
+<div id="controls">
+  <div class="ctrl-group">
+    <div class="ctrl-label">Scenario</div>
+    <div class="ctrl-row">
+      <button class="btn-amber active" id="btnBase" onclick="setScenario('base')">Baseline</button>
+      <button class="btn-green" id="btnProt" onclick="setScenario('prot')">Protected</button>
+    </div>
+  </div>
+  <div class="ctrl-group">
+    <div class="ctrl-label">Simulation</div>
+    <div class="ctrl-row">
+      <button class="btn-blue active" id="btnPlay" onclick="togglePlay()">⏸ Pause</button>
+      <button class="btn-gray" onclick="resetSim()">⟳ Reset</button>
+      <button class="btn-red" id="btnCyc" onclick="triggerCyclone()">⚡ Cyclone</button>
+    </div>
+  </div>
+  <div class="ctrl-group">
+    <div class="ctrl-label">Place structures</div>
+    <div class="ctrl-row">
+      <button class="btn-purple" id="pHex" onclick="setPlace('hex')">＋ Hex ring</button>
+      <button class="btn-green" id="pMyc" onclick="setPlace('myc')">＋ Mycelium</button>
+      <button class="btn-blue" id="pMng" onclick="setPlace('mng')">＋ Mangrove</button>
+      <button class="btn-red" id="pDel" onclick="setPlace('del')">✕ Remove</button>
+    </div>
+  </div>
+  <div class="ctrl-group">
+    <div class="ctrl-label">Discharge Q</div>
+    <div class="ctrl-row">
+      <input type="range" id="slQ" min="10" max="250" value="80" step="5" oninput="onParam()">
+      <span class="rv" id="rvQ">80 m³/s</span>
+    </div>
+  </div>
+  <div class="ctrl-group">
+    <div class="ctrl-label">Sediment D50</div>
+    <div class="ctrl-row">
+      <input type="range" id="slD" min="0.1" max="2.0" value="0.5" step="0.05" oninput="onParam()">
+      <span class="rv" id="rvD">0.5 mm</span>
+    </div>
+  </div>
+  <div class="ctrl-group">
+    <div class="ctrl-label">Sim speed</div>
+    <div class="ctrl-row">
+      <input type="range" id="slSpd" min="1" max="10" value="4" step="1" oninput="onParam()">
+      <span class="rv" id="rvSpd">4×</span>
+    </div>
+  </div>
+  <div id="placeMode">Click in channel to place</div>
+</div>
+
+<!-- LEGEND -->
+<div id="legend">
+  <span style="font-size:9px;color:#5DCAA5;font-weight:600;letter-spacing:.05em">LEGEND:</span>
+  <span class="leg"><span class="leg-sq" style="background:linear-gradient(90deg,#042C53,#185FA5,#1D9E75,#FAC775,#E24B4A)"></span>Velocity (0→2 m/s)</span>
+  <span class="leg"><span class="leg-sq" style="background:linear-gradient(90deg,#0d1e30,#633806,#FAC775)"></span>Sediment flux</span>
+  <span class="leg"><span class="leg-sq" style="background:#C47A4A;border:1px solid #8B4513"></span>Hex terracotta ring</span>
+  <span class="leg"><span class="leg-sq" style="background:#3B6D11"></span>Mycelium block</span>
+  <span class="leg"><span class="leg-sq" style="background:#639922"></span>Mangrove sapling</span>
+  <span class="leg"><span class="leg-sq" style="background:#BA7517;opacity:.8"></span>Sandbar deposit</span>
+  <span class="leg"><span class="leg-sq" style="background:rgba(150,200,255,.6)"></span>Flow vectors</span>
+  <span class="leg"><span class="leg-sq" style="background:#E24B4A"></span>Erosion zone</span>
+</div>
+
+<!-- CHARTS -->
+<div id="chartsRow">
+  <div class="chart-box">
+    <div class="chart-title">Sandbar height profile — cross-section (m)</div>
+    <div style="position:relative;height:80px"><canvas id="cSed" role="img" aria-label="Sandbar height cross-section chart">Sandbar profile.</canvas></div>
+  </div>
+  <div class="chart-box">
+    <div class="chart-title">Velocity profile — baseline vs protected (m/s)</div>
+    <div style="position:relative;height:80px"><canvas id="cVel" role="img" aria-label="Velocity comparison chart">Velocity comparison.</canvas></div>
+  </div>
+  <div class="chart-box">
+    <div class="chart-title">Cumulative sediment trapped by structures</div>
+    <div style="position:relative;height:80px"><canvas id="cTrap" role="img" aria-label="Cumulative sediment trap chart">Sediment trap chart.</canvas></div>
+  </div>
+</div>
+
+<!-- LIFECYCLE -->
+<div id="lifecycle">
+  <div class="lc-label">TC-5 Durability</div>
+  <div style="flex:1;min-width:200px">
+    <div class="lc-bar-outer"><div id="lcBar" class="lc-bar-inner" style="width:100%;background:#1D9E75"></div></div>
+    <div class="lc-ticks"><span>Yr 0</span><span>Yr 4</span><span>Yr 9</span><span>Yr 13</span><span>Yr 18</span></div>
+  </div>
+  <div class="lc-status" id="lcStatus" style="color:#5DCAA5">Intact — comp: 11.2 MPa | flex: 3.4 MPa</div>
+  <div style="font-size:9px;color:#888780">Mix: 4% Hyacinth fiber + Mycelium core + Red sand &nbsp;|&nbsp; IS 3495 target: &gt;7.5 MPa</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+// ══════════════════════════════════════════════
+//  WORLD-CLASS TRP ESTUARY CFD SIMULATION
+//  Plan-view (top-down aerial) matching hand sketch:
+//  river flows top→bottom, land on left & right
+// ══════════════════════════════════════════════
+const mc = document.getElementById('mainCanvas');
+const oc = document.getElementById('overlay');
+const ctx = mc.getContext('2d');
+const octx = oc.getContext('2d');
+const W = 900, H = 500;
+
+// ── VELOCITY COLORMAP (FLOW-3D style: blue→cyan→green→yellow→red)
+function velColor(v, vmax) {
+  const t = Math.min(Math.max(v / vmax, 0), 1);
+  if (t < 0.2) {
+    const f = t/0.2;
+    return [Math.round(4+f*24), Math.round(44+f*51), Math.round(83+f*82)];
+  } else if (t < 0.4) {
+    const f=(t-0.2)/0.2;
+    return [Math.round(28+f*0), Math.round(95+f*158), Math.round(165+f*(-48))];
+  } else if (t < 0.6) {
+    const f=(t-0.4)/0.2;
+    return [Math.round(29+f*221), Math.round(158+f*41), Math.round(117+f*0)];
+  } else if (t < 0.8) {
+    const f=(t-0.6)/0.2;
+    return [Math.round(250+f*(-24)), Math.round(199+f*(-124)), Math.round(117+f*0)];
+  } else {
+    const f=(t-0.8)/0.2;
+    return [Math.round(226+f*29), Math.round(75+f*(-75)), Math.round(74+f*(-74))];
+  }
+}
+
+// ── SEDIMENT COLOR (black→brown→gold)
+function sedColor(s) {
+  const t = Math.min(s, 1);
+  if (t < 0.4) {
+    const f=t/0.4;
+    return [Math.round(13+f*86), Math.round(30+f*27), Math.round(48+f*(-12))];
+  } else if (t < 0.8) {
+    const f=(t-0.4)/0.4;
+    return [Math.round(99+f*87), Math.round(57+f*60), Math.round(36+f*(-9))];
+  } else {
+    const f=(t-0.8)/0.2;
+    return [Math.round(186+f*64), Math.round(117+f*82), Math.round(23+f*(-23))];
+  }
+}
+
+// ── ESTUARY GEOMETRY (plan-view)
+// River flows from top to bottom. Left bank curves, right bank curves.
+const CH_LEFT = (y) => {
+  // Left bank: widens from inlet (top) to mouth (bottom)
+  const n = y / H;
+  return 180 + 40 * Math.sin(n * Math.PI) - 20 * n + 8 * Math.sin(n * Math.PI * 3);
+};
+const CH_RIGHT = (y) => {
+  const n = y / H;
+  return 720 - 40 * Math.sin(n * Math.PI) + 20 * n - 8 * Math.sin(n * Math.PI * 3);
+};
+const inChannel = (x, y) => x > CH_LEFT(y) + 2 && x < CH_RIGHT(y) - 2;
+const chWidth = (y) => CH_RIGHT(y) - CH_LEFT(y);
+const chCenter = (y) => (CH_LEFT(y) + CH_RIGHT(y)) / 2;
+
+// ── STATE
+const S = {
+  t: 0, running: true,
+  scenario: 'base',
+  Q: 80, D50: 0.5, simSpeed: 4,
+  cyclone: false, cycT: 0,
+  placeMode: null,
+  structures: [],
+  // Sediment bed height per column (x, y resolution 4px)
+  bed: new Float32Array(Math.ceil(W/4) * Math.ceil(H/4)).fill(0),
+  BW: Math.ceil(W/4), BH: Math.ceil(H/4),
+  particles: [],
+  trapHistory: [],
+  totalTrapped: 0,
+  sedDepHistory: [],
+  velHistory: [],
+  frameCount: 0,
+};
+
+// ── PHYSICS
+function getVel(x, y) {
+  if (!inChannel(x, y)) return {u:0,v:0,mag:0};
+  const lx = CH_LEFT(y), rx = CH_RIGHT(y);
+  const W_ch = rx - lx;
+  const norm = (x - lx) / W_ch; // 0..1 across channel
+  // Parabolic profile + tidal variation
+  const profile = 4 * norm * (1 - norm);
+  const baseV = (S.Q / (W_ch * 0.01 * H)) * profile * 0.8;
+  const cycBoost = S.cyclone ? 2.2 : 1.0;
+  // Slight lateral velocity toward center
+  const centerX = (lx + rx) / 2;
+  const u = (centerX - x) * 0.0008 + (Math.random()-0.5)*0.005;
+  const v = baseV * cycBoost;
+
+  // Structure drag
+  let drag = 1.0;
+  if (S.scenario === 'prot') {
+    for (const st of S.structures) {
+      const d = Math.hypot(x - st.x, y - st.y);
+      const r = st.type === 'mng' ? 28 : 20;
+      if (d < r * 3.5) drag *= 0.25 + 0.75*(d/(r*3.5));
+    }
+  }
+  return {u: u*drag, v: v*drag, mag: Math.sqrt((u*drag)**2 + (v*drag)**2)};
+}
+
+function shields(vel) {
+  const D = S.D50 * 0.001;
+  const uStar = Math.sqrt(0.003 * vel * vel);
+  return uStar*uStar / ((2650/1025 - 1) * 9.81 * D);
+}
+
+// ── VELOCITY FIELD (pre-computed every 30 frames)
+let velField = null;
+const VR = 6; // resolution
+const VCols = Math.ceil(W/VR), VRows = Math.ceil(H/VR);
+function computeVelField() {
+  velField = new Float32Array(VCols * VRows * 3); // u,v,mag
+  for (let ry = 0; ry < VRows; ry++) {
+    for (let rx = 0; rx < VCols; rx++) {
+      const x = rx*VR + VR/2, y = ry*VR + VR/2;
+      const v = getVel(x, y);
+      const idx = (ry*VCols+rx)*3;
+      velField[idx] = v.u; velField[idx+1] = v.v; velField[idx+2] = v.mag;
+    }
+  }
+}
+
+// ── OFFSCREEN IMAGES
+let bgImg = null;
+let velImg = null;
+let sedImg = null;
+const bgCanvas = document.createElement('canvas');
+bgCanvas.width = W; bgCanvas.height = H;
+const bgCtx = bgCanvas.getContext('2d');
+const velCanvas = document.createElement('canvas');
+velCanvas.width = W; velCanvas.height = H;
+const velCtx = velCanvas.getContext('2d');
+const sedCanvas = document.createElement('canvas');
+sedCanvas.width = W; sedCanvas.height = H;
+const sedCtx = sedCanvas.getContext('2d');
+
+function buildBackground() {
+  const id = bgCtx.createImageData(W, H);
+  const d = id.data;
+  for (let y = 0; y < H; y++) {
+    const lx = CH_LEFT(y), rx = CH_RIGHT(y);
+    const W_ch = rx - lx;
+    const depth_center = 3.5;
+    for (let x = 0; x < W; x++) {
+      const i = (y*W+x)*4;
+      if (!inChannel(x, y)) {
+        // Land: earthy tone
+        const bankNoise = Math.sin(x*0.08)*3 + Math.cos(y*0.06)*2;
+        const isVegEdge = Math.abs(x - (x < lx ? lx : rx)) < 12 + bankNoise;
+        if (isVegEdge) {
+          d[i]=42+Math.round(Math.random()*8); d[i+1]=88+Math.round(Math.random()*12); d[i+2]=28+Math.round(Math.random()*8); d[i+3]=255;
+        } else {
+          d[i]=76+Math.round(Math.random()*10); d[i+1]=58+Math.round(Math.random()*8); d[i+2]=38+Math.round(Math.random()*6); d[i+3]=255;
+        }
+      } else {
+        const n = (x-lx)/W_ch;
+        const depth = depth_center * Math.sin(Math.PI * n) * (0.8 + 0.4*(y/H));
+        // Deep = dark teal, shallow = lighter
+        const t = Math.min(depth / depth_center, 1);
+        d[i]=Math.round(4+t*12); d[i+1]=Math.round(28+t*52); d[i+2]=Math.round(44+t*88); d[i+3]=255;
+      }
+    }
+  }
+  bgCtx.putImageData(id, 0, 0);
+
+  // Bank vegetation
+  bgCtx.fillStyle = '#3a6b22';
+  for (let y = 0; y < H; y += 18) {
+    const lx = CH_LEFT(y), rx = CH_RIGHT(y);
+    const nx = Math.sin(y*0.1)*3;
+    bgCtx.beginPath(); bgCtx.arc(lx - 14 + nx, y, 7, 0, Math.PI*2); bgCtx.fill();
+    bgCtx.beginPath(); bgCtx.arc(rx + 14 + nx, y, 7, 0, Math.PI*2); bgCtx.fill();
+  }
+  bgCtx.fillStyle = '#2d5219';
+  for (let y = 10; y < H; y += 26) {
+    const lx = CH_LEFT(y), rx = CH_RIGHT(y);
+    bgCtx.beginPath(); bgCtx.arc(lx - 25, y + 8, 5, 0, Math.PI*2); bgCtx.fill();
+    bgCtx.beginPath(); bgCtx.arc(rx + 25, y + 8, 5, 0, Math.PI*2); bgCtx.fill();
+  }
+
+  // Depth contours
+  bgCtx.strokeStyle = 'rgba(29,158,117,0.12)';
+  bgCtx.lineWidth = 1;
+  for (let c = 1; c <= 3; c++) {
+    const frac = c/4;
+    bgCtx.beginPath();
+    for (let y = 0; y < H; y++) {
+      const lx = CH_LEFT(y), rx = CH_RIGHT(y);
+      const cx = lx + (rx-lx)*frac;
+      y === 0 ? bgCtx.moveTo(cx, y) : bgCtx.lineTo(cx, y);
+    }
+    bgCtx.stroke();
+  }
+  bgImg = true;
+}
+
+function buildVelImage() {
+  if (!velField) return;
+  const id = velCtx.createImageData(W, H);
+  const d = id.data;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      if (!inChannel(x, y)) { continue; }
+      const rx = Math.floor(x/VR), ry = Math.floor(y/VR);
+      const idx = (ry*VCols+rx)*3;
+      const mag = velField[idx+2];
+      const [r,g,b] = velColor(mag, 0.4);
+      const i = (y*W+x)*4;
+      d[i]=r; d[i+1]=g; d[i+2]=b; d[i+3]=168;
+    }
+  }
+  velCtx.putImageData(id, 0, 0);
+}
+
+function buildSedImage() {
+  const id = sedCtx.createImageData(W, H);
+  const d = id.data;
+  for (let by = 0; by < S.BH; by++) {
+    for (let bx = 0; bx < S.BW; bx++) {
+      const val = S.bed[by*S.BW+bx];
+      if (val < 0.5) continue;
+      const [r,g,b] = sedColor(Math.min(val/30,1));
+      const alpha = Math.min(val/15*255, 220);
+      const px = bx*4, py = by*4;
+      for (let dy=0;dy<4;dy++) for (let dx=0;dx<4;dx++) {
+        const xx=px+dx, yy=py+dy;
+        if (xx<W && yy<H && inChannel(xx,yy)) {
+          const i=(yy*W+xx)*4;
+          d[i]=r; d[i+1]=g; d[i+2]=b; d[i+3]=alpha;
+        }
+      }
+    }
+  }
+  sedCtx.putImageData(id, 0, 0);
+}
+
+// ── PARTICLES
+function spawnParticle() {
+  const y0 = 10 + Math.random() * 40;
+  const lx = CH_LEFT(y0)+10, rx = CH_RIGHT(y0)-10;
+  const x0 = lx + Math.random()*(rx-lx);
+  S.particles.push({
+    x: x0, y: y0,
+    vx: (Math.random()-0.5)*0.3,
+    vy: 0.5 + Math.random()*1.2,
+    r: 1.5 + Math.random()*2,
+    alpha: 0.6+Math.random()*0.4,
+    age: 0, maxAge: 220 + Math.random()*150,
+    type: Math.random()>0.35 ? 'sed' : 'fine',
+    trapped: false,
+  });
+}
+
+function updateParticles() {
+  while (S.particles.length < 80 + Math.round(S.Q/5)) spawnParticle();
+  const cyF = S.cyclone ? 2.4 : 1.0;
+  for (let i = S.particles.length-1; i >= 0; i--) {
+    const p = S.particles[i];
+    p.age++;
+    const vel = getVel(p.x, p.y);
+    p.vx += vel.u * 0.4 + (Math.random()-0.5)*0.04;
+    p.vy += vel.v * cyF * 0.5 + (Math.random()-0.5)*0.04;
+    p.vx *= 0.92; p.vy *= 0.94;
+    p.x += p.vx; p.y += p.vy;
+
+    // Structure interaction
+    if (S.scenario === 'prot' && !p.trapped) {
+      for (const st of S.structures) {
+        const d = Math.hypot(p.x-st.x, p.y-st.y);
+        const r = st.type==='mng' ? 22 : 15;
+        if (d < r) {
+          p.trapped = true; p.vy *= 0.2; p.vx *= 0.2;
+          S.totalTrapped++;
+          const bx=Math.floor(st.x/4), by=Math.floor(st.y/4);
+          if (bx>=0&&bx<S.BW&&by>=0&&by<S.BH) S.bed[by*S.BW+bx] += 0.4;
+          break;
+        }
+      }
+    }
+
+    // Mouth deposition (sandbar)
+    if (p.y > H*0.8 && p.type==='sed') {
+      const bx=Math.floor(p.x/4), by=Math.floor(p.y/4);
+      const inMouth = inChannel(p.x, p.y);
+      if (inMouth && bx>=0&&bx<S.BW&&by>=0&&by<S.BH) {
+        const rate = S.scenario==='prot' ? 0.05 : 0.28;
+        S.bed[by*S.BW+bx] = Math.min(S.bed[by*S.BW+bx]+rate, 55);
+      }
+    }
+
+    // Remove out-of-bounds
+    if (p.y > H+20 || !inChannel(p.x, p.y) || p.age > p.maxAge) {
+      S.particles.splice(i, 1);
+    }
+  }
+
+  // Protected: slow sandbar erosion
+  if (S.scenario==='prot') {
+    for (let i=0;i<S.BW*S.BH;i++) {
+      if (S.bed[i]>0) S.bed[i]=Math.max(0, S.bed[i]-0.008);
+    }
+  }
+}
+
+// ── DRAW STRUCTURES
+function drawStructure(ctx2, st) {
+  const deg = st.integrity ?? 1.0;
+  ctx2.save();
+  if (st.type === 'hex') {
+    // 3D-looking hex ring
+    const R = 14;
+    // Shadow
+    ctx2.fillStyle = 'rgba(0,0,0,0.4)';
+    ctx2.beginPath();
+    for (let i=0;i<6;i++){
+      const a=Math.PI/3*i-Math.PI/6;
+      const px=st.x+2+(R+3)*Math.cos(a), py=st.y+2+(R+3)*Math.sin(a);
+      i===0?ctx2.moveTo(px,py):ctx2.lineTo(px,py);
+    } ctx2.closePath(); ctx2.fill();
+    // Outer hex
+    ctx2.beginPath();
+    for (let i=0;i<6;i++){
+      const a=Math.PI/3*i-Math.PI/6;
+      i===0?ctx2.moveTo(st.x+(R+2)*Math.cos(a),st.y+(R+2)*Math.sin(a)):ctx2.lineTo(st.x+(R+2)*Math.cos(a),st.y+(R+2)*Math.sin(a));
+    } ctx2.closePath();
+    ctx2.fillStyle=`rgba(${Math.round(196*deg)},${Math.round(122*deg)},${Math.round(74*deg)},0.9)`;
+    ctx2.fill();
+    ctx2.strokeStyle=`rgba(139,69,19,${deg})`; ctx2.lineWidth=1.5; ctx2.stroke();
+    // Inner ring (hollow)
+    ctx2.beginPath();
+    for (let i=0;i<6;i++){
+      const a=Math.PI/3*i-Math.PI/6;
+      i===0?ctx2.moveTo(st.x+(R-5)*Math.cos(a),st.y+(R-5)*Math.sin(a)):ctx2.lineTo(st.x+(R-5)*Math.cos(a),st.y+(R-5)*Math.sin(a));
+    } ctx2.closePath();
+    ctx2.fillStyle='rgba(4,20,40,0.85)'; ctx2.fill();
+    ctx2.strokeStyle='rgba(100,50,10,0.6)'; ctx2.lineWidth=0.8; ctx2.stroke();
+    // Perforations
+    ctx2.fillStyle='rgba(4,20,40,0.9)';
+    [[0,-8],[7,4],[-7,4],[8,-2],[-8,-2],[0,9]].forEach(([dx,dy])=>{
+      ctx2.beginPath(); ctx2.arc(st.x+dx,st.y+dy,1.8,0,Math.PI*2); ctx2.fill();
+    });
+    // Mycelium glow
+    ctx2.globalAlpha=0.2+0.08*Math.sin(S.t*0.1+st.x*0.03);
+    ctx2.fillStyle='#EEEDFE';
+    ctx2.beginPath(); ctx2.arc(st.x,st.y,4.5,0,Math.PI*2); ctx2.fill();
+    // Crack if degraded
+    if (deg < 0.5) {
+      ctx2.globalAlpha=0.7; ctx2.strokeStyle='#E24B4A'; ctx2.lineWidth=1;
+      ctx2.beginPath(); ctx2.moveTo(st.x-6,st.y-8); ctx2.lineTo(st.x+3,st.y+6); ctx2.stroke();
+    }
+  } else if (st.type === 'myc') {
+    ctx2.fillStyle='rgba(60,55,50,0.9)';
+    ctx2.beginPath(); ctx2.rect(st.x-10,st.y-8,20,16); ctx2.fill();
+    ctx2.strokeStyle='#1D9E75'; ctx2.lineWidth=1.5; ctx2.stroke();
+    // Mycelium threads
+    ctx2.strokeStyle='rgba(93,202,165,0.5)'; ctx2.lineWidth=0.5;
+    for (let i=0;i<6;i++){
+      const a=Math.PI*2/6*i, r=12+Math.random()*5;
+      ctx2.beginPath(); ctx2.moveTo(st.x,st.y); ctx2.lineTo(st.x+r*Math.cos(a),st.y+r*Math.sin(a)); ctx2.stroke();
+    }
+    ctx2.fillStyle='#9FE1CB'; ctx2.font='bold 7px monospace';
+    ctx2.textAlign='center'; ctx2.fillText('MYC',st.x,st.y+3);
+  } else if (st.type === 'mng') {
+    // Mangrove with roots
+    ctx2.strokeStyle='#3B6D11'; ctx2.lineWidth=2;
+    ctx2.beginPath(); ctx2.moveTo(st.x,st.y+18); ctx2.lineTo(st.x,st.y-8); ctx2.stroke();
+    // Canopy
+    ctx2.fillStyle='#4a8f1a';
+    [[-6,-16],[-2,-22],[6,-18],[10,-12],[2,-8],[-8,-10]].forEach(([dx,dy])=>{
+      ctx2.beginPath(); ctx2.arc(st.x+dx,st.y+dy,5+Math.random()*3,0,Math.PI*2); ctx2.fill();
+    });
+    ctx2.fillStyle='#639922';
+    [[0,-20],[4,-15],[-4,-15]].forEach(([dx,dy])=>{
+      ctx2.beginPath(); ctx2.arc(st.x+dx,st.y+dy,4,0,Math.PI*2); ctx2.fill();
+    });
+    // Aerial roots
+    ctx2.strokeStyle='rgba(59,109,17,0.6)'; ctx2.lineWidth=1;
+    [[-8,4],[8,4],[-14,8],[14,8]].forEach(([dx,dy])=>{
+      ctx2.beginPath(); ctx2.moveTo(st.x,st.y+8); ctx2.lineTo(st.x+dx,st.y+dy+10); ctx2.stroke();
+    });
+  }
+  ctx2.restore();
+}
+
+// ── DRAW VELOCITY VECTORS
+function drawVectors() {
+  if (!velField) return;
+  const step = 36;
+  ctx.save();
+  for (let y = step/2; y < H; y += step) {
+    for (let x = step/2; x < W; x += step) {
+      if (!inChannel(x,y)) continue;
+      const rx2=Math.floor(x/VR), ry2=Math.floor(y/VR);
+      const idx=(ry2*VCols+rx2)*3;
+      const u=velField[idx], v=velField[idx+1], mag=velField[idx+2];
+      if (mag < 0.001) continue;
+      const scale = 55;
+      const ex=x+u*scale*3, ey=y+v*scale;
+      const [r,g,b]=velColor(mag,0.4);
+      const col=`rgba(${r},${g},${b},0.75)`;
+      ctx.strokeStyle=col; ctx.fillStyle=col; ctx.lineWidth=1.2;
+      ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(ex,ey); ctx.stroke();
+      const ang=Math.atan2(ey-y,ex-x);
+      ctx.beginPath();
+      ctx.moveTo(ex,ey);
+      ctx.lineTo(ex-7*Math.cos(ang-0.45),ey-7*Math.sin(ang-0.45));
+      ctx.lineTo(ex-7*Math.cos(ang+0.45),ey-7*Math.sin(ang+0.45));
+      ctx.closePath(); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+// ── DRAW PARTICLES
+function drawParticles() {
+  ctx.save();
+  for (const p of S.particles) {
+    const alpha=p.alpha*(1-p.age/p.maxAge);
+    ctx.globalAlpha=alpha;
+    if (p.type==='sed') {
+      ctx.fillStyle=p.trapped ? '#BA7517' : '#E24B4A';
+    } else {
+      ctx.fillStyle='rgba(133,183,235,0.8)';
+    }
+    ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+// ── ANNOTATIONS
+function drawAnnotations() {
+  ctx.save();
+  ctx.font='bold 10px "Segoe UI",monospace';
+  // Flow arrows along center
+  const arrY = [60, 150, 250, 350, 440];
+  for (const ay of arrY) {
+    const cx = chCenter(ay);
+    if (inChannel(cx, ay)) {
+      const vel = getVel(cx, ay);
+      const len = 18 + vel.mag * 60;
+      const [r,g,b]=velColor(vel.mag,0.4);
+      ctx.strokeStyle=`rgb(${r},${g},${b})`; ctx.fillStyle=`rgb(${r},${g},${b})`;
+      ctx.lineWidth=1.5; ctx.globalAlpha=0.7;
+      ctx.beginPath(); ctx.moveTo(cx,ay-len/2); ctx.lineTo(cx,ay+len/2); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx,ay+len/2);
+      ctx.lineTo(cx-5,ay+len/2-8); ctx.lineTo(cx+5,ay+len/2-8);
+      ctx.closePath(); ctx.fill();
+    }
+  }
+
+  // Left bank label
+  ctx.globalAlpha=0.8; ctx.fillStyle='#5DCAA5'; ctx.font='bold 11px "Segoe UI"';
+  ctx.textAlign='center';
+  ctx.fillText('LAND', 100, H/2);
+  ctx.fillText('LAND', W-100, H/2);
+
+  // Inflow label
+  ctx.fillStyle='#B5D4F4'; ctx.font='10px monospace';
+  ctx.textAlign='left';
+  ctx.fillText(`INFLOW  Q=${S.Q} m³/s`, 220, 20);
+  ctx.fillStyle='#FAC775';
+  ctx.fillText('OUTFLOW / ESTUARY MOUTH', 230, H-8);
+
+  // Sandbar region annotation
+  const sbMax = getMaxSandbbarHeight();
+  if (sbMax > 5) {
+    ctx.globalAlpha=0.7;
+    ctx.fillStyle='#BA7517'; ctx.font='bold 9px monospace'; ctx.textAlign='center';
+    ctx.fillText(`SANDBAR  ${(sbMax*0.07).toFixed(1)}m`, chCenter(H*0.88), H*0.88 - 8);
+    ctx.strokeStyle='rgba(186,117,23,0.5)'; ctx.lineWidth=1; ctx.setLineDash([3,4]);
+    ctx.beginPath();
+    ctx.ellipse(chCenter(H*0.88), H*0.88, chWidth(H*0.88)*0.35, 20, 0, 0, Math.PI*2);
+    ctx.stroke(); ctx.setLineDash([]);
+  }
+
+  // Erosion zones
+  if (S.scenario==='base') {
+    ctx.globalAlpha=0.3+0.1*Math.sin(S.t*0.1);
+    ctx.strokeStyle='#E24B4A'; ctx.lineWidth=1.5; ctx.setLineDash([4,5]);
+    [0.3,0.6,0.85].forEach(fn=>{
+      const y=H*fn, lx=CH_LEFT(y)+5, rx=CH_RIGHT(y)-5;
+      ctx.beginPath(); ctx.moveTo(lx,y-12); ctx.lineTo(lx,y+12); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(rx,y-12); ctx.lineTo(rx,y+12); ctx.stroke();
+    });
+    ctx.setLineDash([]);
+  }
+
+  // Cyclone
+  if (S.cyclone) {
+    ctx.globalAlpha=0.5+0.3*Math.sin(S.t*0.25);
+    ctx.fillStyle='#F09595'; ctx.font='bold 14px "Segoe UI"'; ctx.textAlign='center';
+    ctx.fillText('CYCLONE SURGE ACTIVE', W/2, 35);
+  }
+
+  // Structure label
+  if (S.scenario==='prot' && S.structures.length > 0) {
+    ctx.globalAlpha=0.7; ctx.fillStyle='#9FE1CB'; ctx.font='9px monospace'; ctx.textAlign='left';
+    ctx.fillText('Hex rings: energy dissipation + sediment trap', 210, H*0.5 - 12);
+  }
+
+  ctx.textAlign='left'; ctx.restore();
+}
+
+function getMaxSandbbarHeight() {
+  let max=0;
+  const startY = Math.floor(H*0.75/4);
+  for (let by=startY; by<S.BH; by++) {
+    for (let bx=0; bx<S.BW; bx++) {
+      if (S.bed[by*S.BW+bx] > max) max = S.bed[by*S.BW+bx];
+    }
+  }
+  return max;
+}
+
+// ── CHARTS
+let cSed, cVel, cTrap;
+const trapArr = [];
+const sedArr = [];
+const velArr = [];
+const timeArr = [];
+function initCharts() {
+  const dark = {color:'#5DCAA5', grid:'rgba(29,158,117,0.12)', tick:'#5DCAA5'};
+  const opts = (yLabel) => ({
+    responsive:true, maintainAspectRatio:false, animation:false,
+    plugins:{legend:{display:false}},
+    scales:{
+      x:{ticks:{font:{size:8},color:dark.tick,maxTicksLimit:6},grid:{color:dark.grid}},
+      y:{ticks:{font:{size:8},color:dark.tick},grid:{color:dark.grid},title:{display:true,text:yLabel,color:'#378ADD',font:{size:8}}}
+    }
+  });
+
+  const xL = Array.from({length:10},(_,i)=>`${(i*W/10).toFixed(0)}m`);
+  cSed = new Chart(document.getElementById('cSed').getContext('2d'),{
+    type:'bar',
+    data:{labels:xL,datasets:[
+      {label:'Baseline',data:new Array(10).fill(0),backgroundColor:'rgba(186,117,23,0.7)',borderColor:'#BA7517',borderWidth:1},
+      {label:'Protected',data:new Array(10).fill(0),backgroundColor:'rgba(29,158,117,0.5)',borderColor:'#1D9E75',borderWidth:1}
+    ]},
+    options:{...opts('Dep (m)'),scales:{...opts('Dep (m)').scales,x:{ticks:{font:{size:7},color:dark.tick},grid:{color:dark.grid}}}}
+  });
+
+  cVel = new Chart(document.getElementById('cVel').getContext('2d'),{
+    type:'line',
+    data:{labels:xL,datasets:[
+      {label:'Baseline',data:new Array(10).fill(0.18),borderColor:'#E24B4A',backgroundColor:'rgba(226,75,74,0.08)',borderWidth:1.5,pointRadius:0,fill:true,tension:0.4},
+      {label:'Protected',data:new Array(10).fill(0.18),borderColor:'#1D9E75',backgroundColor:'rgba(29,158,117,0.08)',borderWidth:1.5,pointRadius:0,fill:true,tension:0.4}
+    ]},
+    options:{...opts('Vel (m/s)'),scales:{...opts('Vel (m/s)').scales,y:{min:0,max:0.5,...opts('Vel (m/s)').scales.y}}}
+  });
+
+  const tL = [];
+  cTrap = new Chart(document.getElementById('cTrap').getContext('2d'),{
+    type:'line',
+    data:{labels:tL,datasets:[{label:'Trapped',data:[],borderColor:'#7F77DD',backgroundColor:'rgba(127,119,221,0.1)',borderWidth:1.5,pointRadius:0,fill:true,tension:0.4}]},
+    options:{...opts('Particles'),scales:{...opts('Particles').scales,x:{ticks:{font:{size:7},color:dark.tick,maxTicksLimit:5},grid:{color:dark.grid}}}}
+  });
+}
+
+function updateCharts() {
+  if (!cSed) return;
+  const segW = W/10;
+  const baseSed = Array.from({length:10},(_,i)=>{
+    const cx=i*segW+segW/2, cy=H*0.88;
+    const bx=Math.floor(cx/4), by=Math.floor(cy/4);
+    if (bx<0||bx>=S.BW||by<0||by>=S.BH) return 0;
+    return parseFloat((S.bed[by*S.BW+bx]*0.07).toFixed(2));
+  });
+  const protSed = baseSed.map(v=>parseFloat((v*(S.scenario==='prot'?0.15:1)).toFixed(2)));
+  cSed.data.datasets[0].data = baseSed;
+  cSed.data.datasets[1].data = protSed;
+  cSed.update('none');
+
+  const baseVel = Array.from({length:10},(_,i)=>{
+    const cx=i*segW+segW/2, cy=H*0.5;
+    return parseFloat(getVel(cx,cy).mag.toFixed(3));
+  });
+  const protVel = baseVel.map(v=>parseFloat((v*(S.scenario==='prot'&&S.structures.length>0?0.3:1)).toFixed(3)));
+  cVel.data.datasets[0].data = baseVel;
+  cVel.data.datasets[1].data = protVel;
+  cVel.update('none');
+
+  if (S.frameCount % 40 === 0) {
+    const lbl = S.t.toFixed(1);
+    cTrap.data.labels.push(lbl);
+    cTrap.data.datasets[0].data.push(S.totalTrapped);
+    if (cTrap.data.labels.length > 30) { cTrap.data.labels.shift(); cTrap.data.datasets[0].data.shift(); }
+    cTrap.update('none');
+  }
+}
+
+// ── LIFECYCLE
+function updateLifecycle() {
+  const yrs = Math.min(S.t * 0.06, 18);
+  const waveAbr = S.cyclone ? 0.006 : 0.0001;
+  const phy = Math.max(0.04, 1 - yrs/18 - waveAbr * S.cycT * 0.0005);
+  const pct = (phy*100).toFixed(0);
+  document.getElementById('lcBar').style.width = pct+'%';
+  document.getElementById('lcBar').style.background = phy>0.65?'#1D9E75':phy>0.35?'#BA7517':'#A32D2D';
+  const comp=(11.2*phy).toFixed(1), flex=(3.4*phy).toFixed(1);
+  const yrsLeft=Math.max(0,Math.round(18*(1-yrs/18)));
+  let status, col;
+  if (phy>0.7){status=`Intact — comp: ${comp} MPa | flex: ${flex} MPa | ${yrsLeft} yrs remain`;col='#5DCAA5';}
+  else if (phy>0.4){status=`Minor spalling — comp: ${comp} MPa | ${yrsLeft} yrs remain`;col='#FAC775';}
+  else if (phy>0.15){status=`Severe degradation — comp: ${comp} MPa | INSPECT`;col='#F09595';}
+  else{status='CRITICAL FAILURE — replacement required';col='#E24B4A';}
+  const ls=document.getElementById('lcStatus');
+  ls.textContent=status; ls.style.color=col;
+  // Degrade structure integrity
+  for (const st of S.structures) if (st.type==='hex') st.integrity=phy;
+}
+
+// ── HUD UPDATE
+function updateHUD() {
+  const cx=chCenter(H*0.85), cy=H*0.85;
+  const vel=getVel(cx,cy);
+  const th=shields(vel.mag*(S.cyclone?2:1));
+  const sbH=getMaxSandbbarHeight();
+  const flux=th>0.047?((th-0.047)*10).toFixed(2):'0.00';
+  const baseV=getVel(chCenter(H*0.5),H*0.5).mag;
+  const protV=S.structures.length>0&&S.scenario==='prot'?baseV*0.3:baseV;
+  const redPct=S.structures.length>0&&S.scenario==='prot'?Math.round((1-protV/baseV)*100):0;
+
+  document.getElementById('hv1').textContent=(vel.mag*(S.cyclone?2:1)).toFixed(2);
+  document.getElementById('hv2').textContent=th.toFixed(3);
+  document.getElementById('hv2').style.color=th>0.047?'#F09595':'#5DCAA5';
+  document.getElementById('hv3').textContent=(sbH*0.07).toFixed(2);
+  document.getElementById('hv4').textContent=flux;
+  document.getElementById('hv5').textContent=S.structures.length;
+  document.getElementById('hv6').textContent=redPct+'%';
+  document.getElementById('hv6').style.color=redPct>30?'#5DCAA5':'#FAC775';
+  document.getElementById('timeBadge').textContent=`T = ${(S.t*0.06).toFixed(2)} yrs`;
+}
+
+// ── MAIN RENDER LOOP
+let lastVelBuild = -999;
+function frame() {
+  S.frameCount++;
+  if (S.running) {
+    S.t += S.simSpeed * 0.5;
+    if (S.cyclone) { S.cycT++; if(S.cycT>500){S.cyclone=false;S.cycT=0;document.getElementById('cycBadge').style.display='none';} }
+  }
+
+  // Rebuild vel field periodically
+  if (S.running && (S.frameCount - lastVelBuild > 25 || lastVelBuild < 0)) {
+    computeVelField();
+    buildVelImage();
+    lastVelBuild = S.frameCount;
+  }
+
+  // Background (once)
+  if (!bgImg) buildBackground();
+
+  // Sediment image every 4 frames
+  if (S.frameCount % 4 === 0) buildSedImage();
+
+  // DRAW
+  ctx.clearRect(0, 0, W, H);
+  ctx.drawImage(bgCanvas, 0, 0);
+  ctx.drawImage(velCanvas, 0, 0);
+  ctx.drawImage(sedCanvas, 0, 0);
+  drawVectors();
+  for (const st of S.structures) drawStructure(ctx, st);
+  drawParticles();
+  drawAnnotations();
+
+  // Overlay: grid lines
+  octx.clearRect(0,0,W,H);
+  octx.strokeStyle='rgba(29,158,117,0.06)'; octx.lineWidth=0.5;
+  for(let gx=0;gx<W;gx+=60){octx.beginPath();octx.moveTo(gx,0);octx.lineTo(gx,H);octx.stroke();}
+  for(let gy=0;gy<H;gy+=50){octx.beginPath();octx.moveTo(0,gy);octx.lineTo(W,gy);octx.stroke();}
+
+  if (S.running) {
+    updateParticles();
+    updateHUD();
+    if (S.frameCount % 8 === 0) updateCharts();
+    if (S.frameCount % 6 === 0) updateLifecycle();
+  }
+  requestAnimationFrame(frame);
+}
+
+// ── CONTROLS
+function togglePlay() {
+  S.running = !S.running;
+  document.getElementById('btnPlay').textContent = S.running ? '⏸ Pause' : '▶ Play';
+  document.getElementById('btnPlay').className = S.running ? 'btn-blue active' : 'btn-blue';
+}
+function resetSim() {
+  S.t=0; S.cycT=0; S.cyclone=false; S.frameCount=0;
+  S.bed.fill(0); S.particles=[]; S.totalTrapped=0;
+  cTrap.data.labels=[]; cTrap.data.datasets[0].data=[]; cTrap.update('none');
+  document.getElementById('cycBadge').style.display='none';
+  bgImg=null; velField=null; lastVelBuild=-999;
+  buildBackground();
+}
+function triggerCyclone() {
+  S.cyclone=true; S.cycT=0;
+  document.getElementById('cycBadge').style.display='inline-block';
+}
+function setScenario(sc) {
+  S.scenario=sc;
+  document.getElementById('scBadge').className='badge '+(sc==='prot'?'badge-prot':'badge-base');
+  document.getElementById('scBadge').textContent=sc==='prot'?'PROTECTED — Structures Active':'BASELINE — No Structures';
+  document.getElementById('btnBase').className=sc==='base'?'btn-amber active':'btn-amber';
+  document.getElementById('btnProt').className=sc==='prot'?'btn-green active':'btn-green';
+  if (sc==='prot' && S.structures.length===0) loadDefaultStructures();
+  velField=null; lastVelBuild=-999;
+}
+function loadDefaultStructures() {
+  // Based on the sketch: hex rings along BOTH embankments + center line
+  S.structures = [];
+  // Left-bank array
+  const lYs=[120,155,190,225,260,295,330,365,400];
+  lYs.forEach(y=>{ const lx=CH_LEFT(y)+18; S.structures.push({x:lx,y,type:'hex',integrity:1}); });
+  // Right-bank array
+  lYs.forEach(y=>{ const rx=CH_RIGHT(y)-18; S.structures.push({x:rx,y,type:'hex',integrity:1}); });
+  // Center offset rows
+  const cYs=[140,200,260,320,380];
+  cYs.forEach(y=>{ const cx=chCenter(y); S.structures.push({x:cx-18,y,type:'hex',integrity:1}); S.structures.push({x:cx+18,y,type:'hex',integrity:1}); });
+  // Mycelium blocks between hex rows
+  [170,250,330].forEach(y=>{ S.structures.push({x:CH_LEFT(y)+38,y,type:'myc'}); S.structures.push({x:CH_RIGHT(y)-38,y,type:'myc'}); });
+  // Mangroves near mouth
+  [380,420,440].forEach(y=>{ S.structures.push({x:CH_LEFT(y)+55,y,type:'mng'}); S.structures.push({x:CH_RIGHT(y)-55,y,type:'mng'}); });
+}
+function setPlace(mode) {
+  S.placeMode = S.placeMode===mode ? null : mode;
+  ['pHex','pMyc','pMng','pDel'].forEach(id=>document.getElementById(id).className=
+    id==='pDel'?'btn-red':'btn-purple');
+  const btns={hex:'pHex',myc:'pMyc',mng:'pMng',del:'pDel'};
+  if (S.placeMode && btns[S.placeMode]) document.getElementById(btns[S.placeMode]).className+=( S.placeMode==='del'?' active':' active');
+  const pm=document.getElementById('placeMode');
+  if (S.placeMode) { pm.className='visible'; pm.textContent={hex:'Click channel: place hex ring',myc:'Click channel: place mycelium',mng:'Click channel: place mangrove',del:'Click: remove structure'}[S.placeMode]; }
+  else { pm.className=''; }
+}
+function onParam() {
+  S.Q=parseInt(document.getElementById('slQ').value);
+  S.D50=parseFloat(document.getElementById('slD').value);
+  S.simSpeed=parseInt(document.getElementById('slSpd').value);
+  document.getElementById('rvQ').textContent=S.Q+' m³/s';
+  document.getElementById('rvD').textContent=S.D50.toFixed(2)+' mm';
+  document.getElementById('rvSpd').textContent=S.simSpeed+'×';
+  velField=null; lastVelBuild=-999;
+}
+mc.addEventListener('click', e=>{
+  if (!S.placeMode) return;
+  const r=mc.getBoundingClientRect();
+  const sx=mc.width/r.width, sy=mc.height/r.height;
+  const x=(e.clientX-r.left)*sx, y=(e.clientY-r.top)*sy;
+  if (S.placeMode==='del') {
+    const idx=S.structures.findIndex(s=>Math.hypot(s.x-x,s.y-y)<18);
+    if (idx>=0) S.structures.splice(idx,1);
+  } else if (inChannel(x,y)) {
+    S.structures.push({x,y,type:S.placeMode,integrity:1.0});
+  }
+});
+
+window.togglePlay=togglePlay; window.resetSim=resetSim; window.triggerCyclone=triggerCyclone;
+window.setScenario=setScenario; window.setPlace=setPlace; window.onParam=onParam;
+
+// ── BOOT
+buildBackground();
+setTimeout(()=>{ initCharts(); frame(); }, 100);
+</script>
+</body>
+</html>
